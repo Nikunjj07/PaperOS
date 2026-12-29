@@ -1,0 +1,276 @@
+import { test, expect, type Page } from "@playwright/test";
+import { createCanvas } from "@napi-rs/canvas";
+test("responsive postal forms", async ({ page }, info) => {
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  for (const width of [360, 390, 430, 768, 1024, 1440]) {
+    await page.setViewportSize({ width, height: 860 });
+    for (const path of [
+      "/",
+      "/send/letter",
+      "/send/photograph",
+      "/send/doodle",
+      "/send/postcard",
+      "/send/music",
+      "/send/time-capsule",
+      "/send/surprise",
+    ]) {
+      await page.goto(path);
+      await page.evaluate(() => document.fonts.ready);
+      expect(
+        await page.evaluate(() => document.documentElement.scrollWidth),
+        `${path} ${width}`,
+      ).toBeLessThanOrEqual(width);
+      if (path === "/") {
+        await expect(page.locator(".card")).toHaveCount(7);
+        await page.screenshot({
+          path: info.outputPath(`home-${width}.png`),
+          fullPage: true,
+        });
+      }
+    }
+  }
+  expect(errors).toEqual([]);
+});
+test("keyboard, touch and paper limit feedback", async ({ browser }, info) => {
+  const context = await browser.newContext({
+    baseURL: "http://127.0.0.1:3111",
+    hasTouch: true,
+    isMobile: true,
+    viewport: { width: 390, height: 840 },
+  });
+  const page = await context.newPage();
+  await page.goto("/");
+  await page.getByRole("button", { name: "How it works" }).focus();
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("dialog")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await page.getByRole("heading", { name: "Doodle" }).tap();
+  await page.getByLabel("Drawing surface").tap();
+  await page.getByText("Review letter").tap();
+  await expect(page.getByText("Back to editing")).toBeVisible();
+  await page.goto("/send/letter");
+  await page.getByLabel("Your message").fill("Long line\n".repeat(50));
+  await expect(page.locator("main [role=alert]")).toContainText("Shorten");
+  await expect(page.getByText("Review letter")).toBeDisabled();
+  await page.screenshot({ path: info.outputPath("limit.png"), fullPage: true });
+  await context.close();
+});
+function fakeBluetooth() {
+  class Channel extends EventTarget {
+    properties = { writeWithoutResponse: true, notify: true };
+    uuid = "ae02";
+    value?: DataView;
+    async startNotifications() {
+      return this;
+    }
+    async writeValueWithoutResponse(data: Uint8Array) {
+      if (data.length > 180) throw Error("Oversized write");
+      if (data[2] === 163 && data.length === 9) {
+        this.value = new DataView(
+          Uint8Array.of(81, 120, 163, 1, 3, 0, 0, 18, 39, 136, 255).buffer,
+        );
+        this.dispatchEvent(new Event("characteristicvaluechanged"));
+      } else {
+        const root = document.documentElement;
+        if (root.dataset.interrupt) {
+          delete root.dataset.interrupt;
+          throw new DOMException("Disconnected");
+        }
+        root.dataset.writes = String(1 + Number(root.dataset.writes || 0));
+      }
+    }
+  }
+  const channel = new Channel();
+  const svc = {
+    getCharacteristic: async () => channel,
+    getCharacteristics: async () => [channel],
+  };
+  const gatt = {
+    connected: false,
+    disconnect() {
+      this.connected = false;
+    },
+    async connect() {
+      this.connected = true;
+      return this;
+    },
+    getPrimaryService: async () => svc,
+  };
+  const device = Object.assign(new EventTarget(), { name: "SC03h-F43F", gatt });
+  Object.defineProperty(navigator, "bluetooth", {
+    value: { requestDevice: async () => device },
+  });
+  Object.defineProperty(window, "BluetoothUUID", {
+    value: { getCharacteristic: (n: number) => n.toString(16) },
+  });
+}
+async function send(page: Page) {
+  await page.getByRole("button", { name: "Review letter" }).click();
+  await page.getByRole("button", { name: "Back to editing" }).click();
+  await page.getByRole("button", { name: "Review letter" }).click();
+  await page.getByRole("button", { name: "Send letter" }).click();
+  await expect(page.locator("body")).toHaveText("Your letter is on its way.");
+}
+test("all formats, restricted owner, BLE interruption, retry, physical confirmation and archive", async ({
+  page,
+  context,
+}, info) => {
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  await page.addInitScript(fakeBluetooth);
+  await page.goto("/dashboard");
+  await expect(page).toHaveURL(/login/);
+  expect((await page.request.post("/api/stats", { data: {} })).status()).toBe(
+    401,
+  );
+  expect((await page.request.post("/api/send", { data: {} })).status()).toBe(
+    400,
+  );
+  await page.getByLabel("Email").fill("other@example.org");
+  await page.getByLabel("Password").fill("fixture");
+  await page.getByRole("button", { name: "Sign in" }).click();
+  await expect(page.getByRole("alert")).toBeVisible();
+  await page.getByLabel("Email").fill("owner@example.org");
+  await page.getByRole("button", { name: "Sign in" }).click();
+  await page.getByRole("button", { name: "Mailbox", exact: true }).click();
+  await expect(page.getByText("No letters ready to print.")).toBeVisible();
+  const sender = await context.newPage();
+  sender.on("pageerror", (e) => errors.push(e.message));
+  const photo = createCanvas(300, 250);
+  const c = photo.getContext("2d");
+  c.fillStyle = "orange";
+  c.fillRect(0, 0, 150, 100);
+  for (const format of [
+    "time-capsule",
+    "letter",
+    "photograph",
+    "doodle",
+    "postcard",
+    "music",
+    "surprise",
+  ]) {
+    await sender.goto("/send/" + format);
+    if (["time-capsule", "letter", "surprise"].includes(format)) {
+      await sender.getByLabel("Your message").fill("secret " + format);
+      if (format === "time-capsule")
+        await sender
+          .locator("input[type=datetime-local]")
+          .fill("2099-01-01T12:00");
+      if (format === "surprise") {
+        await sender.getByText("+ Location").click();
+        await sender.getByLabel("Location").fill("Paris");
+        await sender.getByLabel("Move up").last().click();
+      }
+    }
+    if (["photograph", "postcard"].includes(format)) {
+      await sender
+        .locator("input[type=file]")
+        .first()
+        .setInputFiles({
+          name: "example.png",
+          mimeType: "image/png",
+          buffer: photo.toBuffer("image/png"),
+        });
+      await sender.getByRole("button", { name: "Rotate" }).click();
+      await sender.getByLabel("Crop", { exact: true }).selectOption("1");
+      if (format === "postcard")
+        await sender.getByLabel("Postcard message").fill("Wish you were here.");
+    }
+    if (format === "doodle") {
+      const rect = (await sender.getByLabel("Drawing surface").boundingBox())!;
+      await sender.mouse.move(rect.x + 40, rect.y + 40);
+      await sender.mouse.down();
+      await sender.mouse.move(rect.x + 150, rect.y + 130, { steps: 10 });
+      await sender.mouse.up();
+      await sender.getByLabel("Undo").click();
+      await sender.getByLabel("Redo").click();
+    }
+    if (format === "music") {
+      await sender
+        .getByLabel("Music link")
+        .fill("https://youtu.be/abcdefghijk");
+      await sender.getByLabel("Song title").fill("Sample");
+      await sender.getByLabel("Artist").fill("Example");
+    }
+    await sender.getByText("Send anonymously").click();
+    await expect(sender.locator(".slip canvas")).toBeVisible();
+    await sender.screenshot({
+      path: info.outputPath(format + ".png"),
+      fullPage: true,
+    });
+    await send(sender);
+  }
+  await expect(page.getByText("6", { exact: true })).toBeVisible({
+    timeout: 15000,
+  });
+  const counts = await (
+    await page.request.post("/api/stats", { data: {} })
+  ).json();
+  expect(counts).toMatchObject({ scheduled: 1, available: 6, active: null });
+  expect(JSON.stringify(counts)).not.toContain("secret");
+  const claims = await Promise.all(
+    [0, 1].map(() => page.request.post("/api/claim", { data: {} })),
+  );
+  expect(claims.map((r) => r.status()).sort()).toEqual([200, 409]);
+  const { token } = await claims.find((r) => r.ok())!.json();
+  expect(
+    (await page.request.post("/api/release", { data: { token } })).ok(),
+  ).toBe(true);
+  await expect(page.locator("body")).not.toContainText("secret");
+  await expect(page.locator("canvas")).toHaveCount(0);
+  await page.getByText("Connect printer", { exact: true }).click();
+  await page.screenshot({
+    path: info.outputPath("mailbox.png"),
+    fullPage: true,
+  });
+  await page.evaluate(
+    () => (document.documentElement.dataset.interrupt = "yes"),
+  );
+  await page.getByText("Print Next Letter").click();
+  await expect(
+    page.getByText("Did your letter print successfully?"),
+  ).toBeVisible();
+  await expect(page.locator("main [role=alert]")).toContainText("interrupted");
+  await page.getByText("Resolve later").click();
+  await page.reload();
+  await page.getByText("Mailbox", { exact: true }).click();
+  await page.getByText("Connect printer", { exact: true }).click();
+  await page.getByText("Print again").click();
+  await expect(page.getByText("Yes, archive it")).toBeVisible({
+    timeout: 12000,
+  });
+  await expect(page.locator("body")).not.toContainText("secret");
+  expect(
+    await page.evaluate(() => Number(document.documentElement.dataset.writes)),
+  ).toBeGreaterThan(1);
+  await page.getByText("Yes, archive it").click();
+  await expect(page.getByText("Archived.")).toBeVisible();
+  await page.getByText("Archive", { exact: true }).click();
+  const view = page.waitForResponse((r) => r.url().endsWith("/api/view"));
+  await page.getByText("View ·", { exact: false }).click();
+  expect((await (await view).json()).content.blocks[0].text).toBe(
+    "secret letter",
+  );
+  await page.getByText("Reprint archived letter").click();
+  await expect(page.getByText(/Reprint sent/)).toBeVisible({ timeout: 12000 });
+  await page.getByText("Mailbox", { exact: true }).click();
+  await page.getByText("Print Next Letter").click();
+  await expect(page.getByText("Yes, archive it")).toBeVisible({
+    timeout: 20000,
+  });
+  await page.getByText("Yes, archive it").click();
+  await expect(page.getByText("Archived.")).toBeVisible();
+  await page.getByText("Settings", { exact: true }).click();
+  await page.getByLabel("Accept new letters").uncheck();
+  await page.getByText("Save preferences").click();
+  await expect(page.getByText("Preferences saved.")).toBeVisible();
+  await sender.goto("/send/letter");
+  await expect(sender.getByText("Submissions are paused.")).toBeVisible();
+  await page.getByText("Sign out", { exact: true }).click();
+  await expect(page).toHaveURL(/login/);
+  expect((await page.request.post("/api/stats", { data: {} })).status()).toBe(
+    401,
+  );
+  expect(errors).toEqual([]);
+});

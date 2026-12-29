@@ -1,0 +1,384 @@
+"use client";
+import { useState, useRef, useEffect } from "react";
+import Link from "next/link";
+import { ArrowLeft, ArrowDown, ArrowUp, Trash2, Send } from "lucide-react";
+import { Header } from "./Header";
+import Editor, { Field } from "./Editor";
+import {
+  draft,
+  defaults,
+  formats,
+  limits,
+  submission,
+  browserRender,
+  combined,
+  fresh,
+  type Block,
+  type Format,
+  type Preferences,
+} from "@/lib/letters";
+import { api } from "@/lib/api";
+import { lengthMM, feed } from "@/lib/render";
+function until(value: string) {
+  const mins = Math.ceil((Date.parse(value) - Date.now()) / 60000);
+  if (!Number.isFinite(mins) || mins <= 0)
+    return "Choose a future date and time.";
+  return `Arrives in about ${Math.floor(mins / 1440)}d ${Math.floor(mins / 60) % 24}h ${mins % 60}m.`;
+}
+export default function Composer({
+  initial,
+  capsule,
+}: {
+  initial: Format;
+  capsule: boolean;
+}) {
+  const [letter, set] = useState(() => draft(initial));
+  const [ids, identify] = useState(["first"]);
+  const [prefs, configure] = useState(defaults);
+  const [anonymous, anon] = useState(false),
+    [scheduled, schedule] = useState(capsule),
+    [date, when] = useState("");
+  const [problem, warn] = useState(""),
+    [notice, notify] = useState(""),
+    [previewError, invalid] = useState("");
+  const [review, check] = useState(false),
+    [busy, wait] = useState(false),
+    [sent, done] = useState(false);
+  const preview = useRef<HTMLDivElement>(null),
+    key = useRef(""),
+    sending = useRef(false);
+  const [height, measure] = useState(0);
+  const surprise = letter.format === "Surprise";
+  useEffect(() => {
+    api<Preferences>("prefs")
+      .then(configure)
+      .catch((e) => notify(e.message));
+  }, []);
+  useEffect(() => {
+    let alive = true;
+    const timer = setTimeout(async () => {
+      try {
+        const { canvas } = await browserRender(
+          letter,
+          prefs,
+          new Date().toISOString().slice(0, 10),
+        );
+        if (alive) {
+          preview.current?.replaceChildren(canvas);
+          measure(canvas.height);
+          invalid("");
+        }
+      } catch (e) {
+        if (alive) {
+          preview.current?.replaceChildren();
+          measure(0);
+          invalid(e instanceof Error ? e.message : "Preview failed.");
+        }
+      }
+    }, 160);
+    return () => {
+      alive = false;
+      clearTimeout(timer);
+    };
+  }, [letter, prefs]);
+  function update(fields: Partial<typeof letter>) {
+    set((prev) => ({ ...prev, ...fields }));
+    measure(0);
+    warn("");
+  }
+  function swap(i: number, j: number) {
+    const blocks = [...letter.blocks],
+      order = [...ids];
+    [blocks[i], blocks[j]] = [blocks[j], blocks[i]];
+    [order[i], order[j]] = [order[j], order[i]];
+    update({ blocks });
+    identify(order);
+  }
+  async function submit() {
+    if (sending.current) return;
+    warn("");
+    if (scheduled && !(Date.parse(date) > Date.now()))
+      return warn("Select a future date and time.");
+    const result = submission.safeParse({
+      ...letter,
+      scheduled: scheduled ? new Date(date).toISOString() : null,
+      sender: anonymous ? "" : letter.sender.trim(),
+    });
+    if (!result.success) return warn(result.error.issues[0].message);
+    if (!review) {
+      check(true);
+      window.scrollTo(0, 0);
+      return;
+    }
+    sending.current = true;
+    wait(true);
+    try {
+      key.current ||= crypto.randomUUID();
+      await api("send", { key: key.current, letter: result.data });
+      done(true);
+      window.scrollTo(0, 0);
+    } catch (e) {
+      warn(e instanceof Error ? e.message : "Could not send. Try again.");
+    } finally {
+      sending.current = false;
+      wait(false);
+    }
+  }
+  if (sent)
+    return (
+      <main className="grid min-h-[90vh] place-items-center text-center p-5">
+        <h1>Your letter is on its way.</h1>
+      </main>
+    );
+  return (
+    <>
+      <Header />
+      <main className="shell stack">
+        <Link href="/" className="row muted w-fit">
+          <ArrowLeft size={16} />
+          All formats
+        </Link>
+        <h1>
+          {review ? "Review your letter" : capsule ? "Time Capsule" : initial}
+        </h1>
+        <div className="compose">
+          <section className="panel stack">
+            <div className="stack" hidden={review}>
+              {capsule && (
+                <label>
+                  What goes inside?
+                  <select
+                    value={letter.format}
+                    onChange={(e) => {
+                      if (
+                        JSON.stringify(letter.blocks) !==
+                          JSON.stringify(draft(letter.format).blocks) &&
+                        !confirm(
+                          "Switch formats and replace the current content?",
+                        )
+                      )
+                        return;
+                      const format = e.target.value as Format;
+                      update({ format, blocks: draft(format).blocks });
+                      identify([crypto.randomUUID()]);
+                    }}
+                  >
+                    {formats.map((f) => (
+                      <option key={f}>{f}</option>
+                    ))}
+                  </select>
+                </label>
+              )}
+              {letter.blocks.map((b, i) => (
+                <div className="stack" key={ids[i]}>
+                  {surprise && (
+                    <div className="row between">
+                      <h3>{b.kind}</h3>
+                      <div className="row">
+                        <button
+                          aria-label="Move up"
+                          disabled={!i}
+                          onClick={() => swap(i, i - 1)}
+                        >
+                          <ArrowUp size={16} />
+                        </button>
+                        <button
+                          aria-label="Move down"
+                          disabled={i === ids.length - 1}
+                          onClick={() => swap(i, i + 1)}
+                        >
+                          <ArrowDown size={16} />
+                        </button>
+                        <button
+                          aria-label="Remove block"
+                          onClick={() => {
+                            if (confirm("Remove this block?")) {
+                              update({
+                                blocks: letter.blocks.filter((_, j) => i !== j),
+                              });
+                              identify(ids.filter((_, j) => i !== j));
+                            }
+                          }}
+                        >
+                          <Trash2 size={16} />
+                        </button>
+                      </div>
+                    </div>
+                  )}
+                  <Editor
+                    b={b}
+                    change={(block) =>
+                      update({
+                        blocks: letter.blocks.map((v, j) =>
+                          j === i ? block : v,
+                        ),
+                      })
+                    }
+                  />
+                  {surprise && <hr />}
+                </div>
+              ))}
+              {surprise && (
+                <>
+                  <small>
+                    {combined(letter.blocks)}/{limits.text} characters ·{" "}
+                    {ids.length}/{limits.blocks} blocks · up to 3 images
+                  </small>
+                  <div className="row">
+                    {(
+                      [
+                        "Text",
+                        "Photograph",
+                        "Doodle",
+                        "Music",
+                        "Location",
+                        "Divider",
+                      ] as Block["kind"][]
+                    ).map((kind) => (
+                      <button
+                        key={kind}
+                        disabled={ids.length >= limits.blocks}
+                        onClick={() => {
+                          identify([...ids, crypto.randomUUID()]);
+                          update({ blocks: [...letter.blocks, fresh(kind)] });
+                        }}
+                      >
+                        + {kind}
+                      </button>
+                    ))}
+                  </div>
+                </>
+              )}
+              {!anonymous && (
+                <Field
+                  label="Signature (optional)"
+                  value={letter.signature}
+                  limit={limits.signature}
+                  onChange={(signature) => update({ signature })}
+                />
+              )}
+              <label className="row">
+                <input
+                  type="checkbox"
+                  checked={letter.border}
+                  onChange={(e) => update({ border: e.target.checked })}
+                />
+                Decorative border
+              </label>
+              <hr />
+              <h3>Sender & delivery</h3>
+              <label className="row">
+                <input
+                  type="checkbox"
+                  checked={anonymous}
+                  onChange={(e) => {
+                    anon(e.target.checked);
+                    update({ sender: "", signature: "" });
+                  }}
+                />
+                Send anonymously
+              </label>
+              {anonymous ? (
+                <small>
+                  Your name and signature won’t be included. Check your content
+                  for identifying details.
+                </small>
+              ) : (
+                <Field
+                  label="Your name (optional)"
+                  limit={limits.sender}
+                  value={letter.sender}
+                  onChange={(sender) => update({ sender })}
+                />
+              )}
+              {!capsule && (
+                <label className="row">
+                  <input
+                    type="checkbox"
+                    checked={scheduled}
+                    onChange={(e) => {
+                      schedule(e.target.checked);
+                      update({ occasion: "" });
+                    }}
+                  />
+                  Schedule delivery
+                </label>
+              )}
+              {scheduled && (
+                <>
+                  <label>
+                    Delivery date and time
+                    <input
+                      type="datetime-local"
+                      value={date}
+                      onChange={(e) => when(e.target.value)}
+                    />
+                  </label>
+                  <small>
+                    {date
+                      ? `${Intl.DateTimeFormat().resolvedOptions().timeZone} · ${until(date)}`
+                      : "Choose a future date in your local time zone."}
+                  </small>
+                  <Field
+                    label="Occasion (optional)"
+                    limit={limits.occasion}
+                    value={letter.occasion}
+                    onChange={(occasion) => update({ occasion })}
+                  />
+                </>
+              )}
+            </div>
+            {review && (
+              <>
+                <h2>Ready to send?</h2>
+                <p>
+                  {letter.format} · {letter.sender.trim() || "Anonymous"}
+                </p>
+                <p>
+                  Delivery:{" "}
+                  {scheduled
+                    ? new Date(date).toLocaleString()
+                    : "As soon as it’s sent"}
+                </p>
+                <button
+                  disabled={busy}
+                  onClick={() => {
+                    check(false);
+                    warn("");
+                  }}
+                >
+                  Back to editing
+                </button>
+              </>
+            )}
+            {(!prefs.accepting || notice) && (
+              <p className="error">{notice || "Submissions are paused."}</p>
+            )}
+            {(problem || previewError) && (
+              <p role="alert" className="error">
+                {previewError || problem}
+              </p>
+            )}
+            <button
+              className="primary"
+              disabled={busy || !height || !prefs.accepting}
+              onClick={submit}
+            >
+              <Send size={17} />
+              {busy ? "Sending…" : review ? "Send letter" : "Review letter"}
+            </button>
+          </section>
+          <aside className="stack preview">
+            <span className="label">Thermal preview</span>
+            <div className="slip" ref={preview} />
+            <small aria-live="polite">
+              {height
+                ? `${lengthMM(height).toFixed(1)} mm + ~${feed} mm feed`
+                : previewError || "Preparing preview…"}
+            </small>
+          </aside>
+        </div>
+      </main>
+    </>
+  );
+}

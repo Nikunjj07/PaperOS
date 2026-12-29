@@ -1,0 +1,11 @@
+# Acceptance plan
+- [x] P0 Initialize, start and verify strict checks
+- [x] P1 Research and fixture-test exact BLE frames before device use
+- [x] P2 Measure, rasterize, pack and decode QR before sender integration
+- [x] P3 Validate and persist private media; test SQL claims and authorization in isolated fixtures
+- [x] P4 Exercise all seven send flows against P2/P3
+- [x] P5 Verify P1–P3 blind print, recovery and archive with simulated GATT
+- [x] P6 Wire shared dashboard, diagnostics and preferences
+- [x] P7 Review small/large screens and error states
+- [x] P8 Run build, lint, types, units, integration and browser suite; record deployment steps
+- [ ] External: verify deployed services and physical checklist before real mail
