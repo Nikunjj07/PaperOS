@@ -1,4 +1,7 @@
 # Acceptance plan
+- [x] Add a dedicated Music Memories composer and printable receipt while retaining Music letters.
+- [x] Verify Music Memories against hosted Supabase with an isolated receipt and private artwork.
+- [ ] Verify a Music Memories receipt on paper, including the QR and artwork.
 - [x] Add editable Spotify track autofill and opt-in cover artwork for Music, Surprise and Time Capsule
 - [x] P0 Initialize, start and verify strict checks
 - [x] P1 Research and fixture-test exact BLE frames before device use

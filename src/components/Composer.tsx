@@ -28,11 +28,20 @@ function until(value: string) {
 export default function Composer({
   initial,
   capsule,
+  receipt = false,
 }: {
   initial: Format;
   capsule: boolean;
+  receipt?: boolean;
 }) {
-  const [letter, set] = useState(() => draft(initial));
+  const [letter, set] = useState(() => {
+    const value = draft(initial);
+    const track = value.blocks[0];
+    if (receipt && track.kind === "Music")
+      track.receipt = { dedication: "", memory: "", place: "", day: "" };
+    return value;
+  });
+  const item = receipt ? "receipt" : "letter";
   const [ids, identify] = useState(["first"]);
   const [prefs, configure] = useState(defaults);
   const [anonymous, anon] = useState(false),
@@ -127,7 +136,7 @@ export default function Composer({
   if (sent)
     return (
       <main className="grid min-h-[90vh] place-items-center text-center p-5">
-        <h1>Your letter is on its way.</h1>
+        <h1>Your {item} is on its way.</h1>
       </main>
     );
   return (
@@ -139,8 +148,20 @@ export default function Composer({
           All formats
         </Link>
         <h1>
-          {review ? "Review your letter" : capsule ? "Time Capsule" : initial}
+          {review
+            ? `Review your ${item}`
+            : receipt
+              ? "Music Memories"
+              : capsule
+                ? "Time Capsule"
+                : initial}
         </h1>
+        {receipt && !review && (
+          <p>
+            Pick a song and tell me where it takes you. I’ll get your story on
+            paper with a QR code to listen along.
+          </p>
+        )}
         <div className="compose">
           <section className="panel stack">
             <div className="stack" hidden={review}>
@@ -336,7 +357,8 @@ export default function Composer({
               <>
                 <h2>Ready to send?</h2>
                 <p>
-                  {letter.format} · {letter.sender.trim() || "Anonymous"}
+                  {receipt ? "Music Memories" : letter.format} ·{" "}
+                  {letter.sender.trim() || "Anonymous"}
                 </p>
                 <p>
                   Delivery:{" "}
@@ -369,11 +391,13 @@ export default function Composer({
               onClick={submit}
             >
               <Send size={17} />
-              {busy ? "Sending…" : review ? "Send letter" : "Review letter"}
+              {busy ? "Sending…" : review ? `Send ${item}` : `Review ${item}`}
             </button>
           </section>
           <aside className="stack preview">
-            <span className="label">Thermal preview</span>
+            <span className="label">
+              {receipt ? "Receipt preview" : "Thermal preview"}
+            </span>
             <div className="slip" ref={preview} />
             <small aria-live="polite">
               {height

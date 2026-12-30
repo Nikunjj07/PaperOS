@@ -23,6 +23,7 @@ export const limits = {
   sender: 30,
   lyrics: 150,
   message: 150,
+  memory: 240,
   location: 60,
   signature: 50,
   occasion: 60,
@@ -135,6 +136,14 @@ const block = z.discriminatedUnion("kind", [
     details: field(limits.details).optional(),
     lyrics: field(limits.lyrics),
     message: field(limits.message),
+    receipt: z
+      .strictObject({
+        dedication: field(limits.message),
+        memory: field(limits.memory),
+        place: field(limits.location),
+        day: z.union([z.literal(""), z.iso.date()]),
+      })
+      .optional(),
     time: z
       .string()
       .regex(/^(?:\d{1,3}:[0-5]\d)?$/, "Use m:ss for the timestamp."),
@@ -179,12 +188,13 @@ export function combined(blocks: Block[]) {
       Object.entries(b).reduce(
         (m, [k, v]) =>
           m +
-          ([
+          (typeof v === "string" &&
+          [
             "text",
             "location",
             "caption",
-              "artist",
-              "details",
+            "artist",
+            "details",
             "title",
             "lyrics",
             "message",
@@ -212,6 +222,8 @@ export const submission = z
     if (v.scheduled && Date.parse(v.scheduled) <= Date.now())
       fail("Choose a future delivery time.");
     if (v.format === "Surprise") {
+      if (v.blocks.some((b) => b.kind === "Music" && b.receipt))
+        fail("Music receipts must be sent separately.");
       if (
         v.blocks.some((b) => b.kind === "Postcard") ||
         v.blocks.every((b) => b.kind === "Divider")
@@ -257,6 +269,18 @@ export async function printable(
   };
   text(letter.occasion, "center", 30);
   for (const b of letter.blocks) {
+    if (b.kind === "Music" && b.receipt) {
+      elements.push(
+        {
+          kind: "text",
+          face: "Typewriter",
+          value: "MUSIC MEMORIES",
+          align: "center",
+          size: 32,
+        },
+        { kind: "rule" },
+      );
+    }
     if (b.kind === "Postcard") elements.push({ kind: "stamp", date });
     if ("image" in b && b.image)
       elements.push({
@@ -291,6 +315,27 @@ export async function printable(
         text(b.title, "center", 32);
         text(b.artist, "center");
         if (b.details) text(b.details, "center", 20);
+        if (b.receipt) {
+          const { dedication, memory, place, day } = b.receipt;
+          if (b.time) text(`Replay at ${b.time}`, "center", 20);
+          if (dedication.trim()) {
+            elements.push({ kind: "rule" });
+            text("DEDICATION", "center", 20);
+            text(dedication, "center");
+          }
+          if (memory.trim() || place.trim() || day) {
+            elements.push({ kind: "rule" });
+            text("LISTENING MEMORY", "center", 20);
+            text([day, place.trim()].filter(Boolean).join(" · "), "center", 20);
+            text(memory);
+          }
+          if (musicURL(b.url)) {
+            elements.push({ kind: "rule" });
+            text("SCAN TO LISTEN", "center", 20);
+            elements.push({ kind: "qr", url: b.url });
+          }
+          break;
+        }
         text(b.lyrics);
         text(b.message);
         if (musicURL(b.url)) elements.push({ kind: "qr", url: b.url });

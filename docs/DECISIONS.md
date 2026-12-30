@@ -1,5 +1,9 @@
 # Decisions — 2026-12-29
 
+## Music Memories
+
+The public `/music-memories` route adds an optional `receipt` object to a single Music block in the existing version-1 envelope. Older Music blocks keep their previous layout. Surprise rejects receipt blocks. No database migration, new environment variables, changes to printer settings or additional storage permissions are needed.
+
 ## Spotify metadata
 
 `POST /api/spotify` accepts only a 22-character track ID, constructs a fixed Spotify HTTPS path and rejects redirects. Read at most 128 KiB of public HTML metadata with a timeout, a small process-local cache and a concurrency limit. No audio, embed scripts, Spotify credentials, share tokens or sender fields are needed for lookup. Spotify may change or restrict its public page metadata; preserve manual entry and retry. The browser displays the cover directly from the Spotify image CDN without a referrer. Only an explicit sender action adds it to the existing private PNG workflow. The optional editable details line is stored with the block, so no migration is needed.

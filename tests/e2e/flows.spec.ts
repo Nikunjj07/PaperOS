@@ -69,6 +69,7 @@ test("responsive postal forms", async ({ page }, info) => {
       "/send/doodle",
       "/send/postcard",
       "/send/music",
+      "/music-memories",
       "/send/time-capsule",
       "/send/surprise",
     ]) {
@@ -174,7 +175,7 @@ test("all formats, restricted owner, BLE interruption, retry, physical confirmat
   context,
 }, info) => {
   const errors: string[] = [];
-  test.setTimeout(150000);
+  test.setTimeout(190000);
   page.on("pageerror", (e) => errors.push(e.message));
   await page.addInitScript(fakeBluetooth);
   await page.goto("/dashboard");
@@ -191,6 +192,9 @@ test("all formats, restricted owner, BLE interruption, retry, physical confirmat
   await expect(page.getByRole("alert")).toBeVisible();
   await page.getByLabel("Email").fill("owner@example.org");
   await page.getByRole("button", { name: "Sign in" }).click();
+  await expect(
+    page.getByRole("link", { name: /Music Memories/ }),
+  ).toHaveAttribute("href", "/music-memories");
   await page.getByRole("button", { name: "Mailbox", exact: true }).click();
   await expect(page.getByText("No letters ready to print.")).toBeVisible();
   const sender = await context.newPage();
@@ -202,12 +206,47 @@ test("all formats, restricted owner, BLE interruption, retry, physical confirmat
   for (const format of [
     "time-capsule",
     "letter",
+    "receipt",
     "photograph",
     "doodle",
     "postcard",
     "music",
     "surprise",
   ]) {
+    if (format === "receipt") {
+      await sender.setViewportSize({ width: 390, height: 844 });
+      await sender.goto("/");
+      await sender.getByRole("link", { name: /Music Memories/ }).click();
+      await sender
+        .getByLabel("Music link")
+        .fill("https://youtu.be/abcdefghijk");
+      await sender.getByLabel("Song title").fill("Sample");
+      await sender.getByLabel("Artist").fill("Example");
+      await sender.getByLabel("Dedication").fill("For Sam");
+      await sender.getByLabel("Listening memory").fill("secret train ride");
+      await sender.getByLabel("Listening date").fill("2025-09-19");
+      await sender.getByLabel("Where (optional)").fill("Lisbon");
+      await sender
+        .locator("input[type=file]")
+        .first()
+        .setInputFiles({
+          name: "cover.png",
+          mimeType: "image/png",
+          buffer: photo.toBuffer("image/png"),
+        });
+      await sender.getByRole("button", { name: "Rotate" }).waitFor();
+      await sender.getByText("Review receipt").click();
+      await sender.screenshot({
+        path: info.outputPath("receipt.png"),
+        fullPage: true,
+      });
+      await sender.getByText("Send receipt").click();
+      await expect(
+        sender.getByText("Your receipt is on its way."),
+      ).toBeVisible();
+      await sender.setViewportSize({ width: 1280, height: 720 });
+      continue;
+    }
     await sender.goto("/send/" + format);
     if (["time-capsule", "letter", "surprise"].includes(format)) {
       await sender.getByLabel("Your message").fill("secret " + format);
@@ -259,13 +298,13 @@ test("all formats, restricted owner, BLE interruption, retry, physical confirmat
     });
     await send(sender);
   }
-  await expect(page.getByText("6", { exact: true })).toBeVisible({
+  await expect(page.getByText("7", { exact: true })).toBeVisible({
     timeout: 15000,
   });
   const counts = await (
     await page.request.post("/api/stats", { data: {} })
   ).json();
-  expect(counts).toMatchObject({ scheduled: 1, available: 6, active: null });
+  expect(counts).toMatchObject({ scheduled: 1, available: 7, active: null });
   expect(JSON.stringify(counts)).not.toContain("secret");
   const claims = await Promise.all(
     [0, 1].map(() => page.request.post("/api/claim", { data: {} })),
@@ -314,11 +353,27 @@ test("all formats, restricted owner, BLE interruption, retry, physical confirmat
   await expect(page.getByText(/Reprint sent/)).toBeVisible({ timeout: 12000 });
   await page.getByText("Mailbox", { exact: true }).click();
   await page.getByText("Print Next Letter").click();
+  // The receipt includes artwork and a QR; allow for paced writes and cooling.
   await expect(page.getByText("Yes, archive it")).toBeVisible({
-    timeout: 20000,
+    timeout: 45000,
   });
   await page.getByText("Yes, archive it").click();
   await expect(page.getByText("Archived.")).toBeVisible();
+  await page.getByText("Archive", { exact: true }).click();
+  const receiptView = page.waitForResponse((r) =>
+    r.url().endsWith("/api/view"),
+  );
+  await page.getByText("View ·", { exact: false }).first().click();
+  expect((await (await receiptView).json()).content.blocks[0]).toMatchObject({
+    receipt: {
+      memory: "secret train ride",
+      dedication: "For Sam",
+      day: "2025-09-19",
+      place: "Lisbon",
+    },
+    image: expect.stringMatching(/^data:image\/png/),
+  });
+  await expect(page.locator(".slip canvas")).toBeVisible();
   await page.getByText("Settings", { exact: true }).click();
   await page.getByRole("button", { name: "Text", exact: true }).click();
   await page.getByLabel(/Print depth/).fill("6");

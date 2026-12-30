@@ -21,6 +21,7 @@ import {
 } from "../../src/lib/printer";
 import {
   draft,
+  printable,
   submission,
   musicURL,
   defaults,
@@ -171,6 +172,62 @@ it.each(["atkinson", "floyd", "threshold"] as const)(
     );
   },
 );
+it("validates Music Memories and decodes the printed track link", async () => {
+  const url = "https://open.spotify.com/track/" + "a".repeat(22);
+  const receipt = {
+    dedication: "For Jo",
+    memory: "Last train home",
+    place: "Lisbon",
+    day: "2025-09-19",
+  };
+  const track = {
+    ...fresh("Music"),
+    title: "Example",
+    artist: "Duo",
+    url,
+    receipt,
+  };
+  const data = { ...draft("Music"), blocks: [track] };
+  for (const invalid of [
+    { day: "2025-02-30" },
+    { memory: "x".repeat(241) },
+    { dedication: "x".repeat(151) },
+  ])
+    expect(
+      submission.safeParse({
+        ...data,
+        blocks: [{ ...track, receipt: { ...receipt, ...invalid } }],
+      }).success,
+    ).toBe(false);
+  expect(submission.safeParse({ ...data, format: "Surprise" }).success).toBe(
+    false,
+  );
+  const doc = await printable(
+    submission.parse(data),
+    async () => createCanvas(1, 1),
+    "2026-12-30",
+  );
+  const values = doc.elements
+    .filter((e) => e.kind === "text")
+    .map((e) => e.value);
+  expect(values).toEqual(
+    expect.arrayContaining([
+      "MUSIC MEMORIES",
+      "For Jo",
+      "2025-09-19 · Lisbon",
+      "Last train home",
+    ]),
+  );
+  const c = createCanvas(1, 1);
+  render(c as unknown as HTMLCanvasElement, doc, defaults);
+  expect(
+    jsQR(
+      c.getContext("2d").getImageData(0, 0, 384, c.height).data,
+      384,
+      c.height,
+    )?.data,
+  ).toBe(url);
+});
 it("decodes composed QR at integer scale and enforces height", () => {
   const c = createCanvas(1, 1),
     url = "https://youtu.be/abcdefghijk";

@@ -1,5 +1,11 @@
 # Progress
 
+## Music Memories
+
+Local implementation includes home and dashboard links, a dedicated composer and a 384-dot receipt. Production build, lint, strict type checking, 29 unit tests and four Chrome scenarios passed. Verified QR decoding, responsive layouts, submission, simulated printing, explicit confirmation and archived receipt artwork with isolated fixtures. Increased the browser test timeout for the longer receipt without changing printer pacing.
+
+Hosted Supabase: all 11 checks passed using local server code and a disposable mailbox. Verified scheduled exclusion, duplicate submission, exclusive claim, private artwork pixels, denied public reads, no automatic confirmation, synthetic confirmation and archive retrieval. Removed test records and PNG. No deployment or physical print.
+
 ## Spotify autofill
 
 Added editable Music block metadata and opt-in Spotify cover artwork. Verified three public track lookups locally, including multiple artists and one retry after a transient failure. Checked cover inclusion and the mobile layout in Chrome without submitting. Unit tests (28), lint and production dependency audit passed.

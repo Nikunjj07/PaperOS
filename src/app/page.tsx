@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ArrowUpRight, Heart } from "lucide-react";
+import { ArrowUpRight, Heart, Disc3 } from "lucide-react";
 import { Header } from "@/components/Header";
 import { Art, Postmarks } from "@/components/Art";
 const cards = [
@@ -45,6 +45,17 @@ export default function Home() {
             </Link>
           ))}
         </div>
+        <Link
+          href="/music-memories"
+          className="panel flex items-center gap-4 mt-6"
+        >
+          <Disc3 size={44} className="shrink-0 text-[var(--red)]" />
+          <div className="flex-1">
+            <h2>Music Memories</h2>
+            <p>Turn a song, its cover and a memory into a printed receipt.</p>
+          </div>
+          <ArrowUpRight className="shrink-0" />
+        </Link>
         <footer>
           <i />
           <Heart size={15} fill="currentColor" />

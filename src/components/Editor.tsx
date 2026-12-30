@@ -219,7 +219,7 @@ function MusicFields({
         value={b.artist}
         onChange={(artist) => edit("artist", artist)}
       />
-      {(id || b.details) && (
+      {(id || b.details || b.receipt) && (
         <Field
           label="Album, year and duration (optional)"
           limit={limits.details}
@@ -339,8 +339,14 @@ export default function Editor({
         />
       );
     case "Music":
+      const receipt = b.receipt;
+      function updateReceipt(fields: Partial<NonNullable<Music["receipt"]>>) {
+        if (receipt && b.kind === "Music")
+          change({ ...b, receipt: { ...receipt, ...fields } });
+      }
       return (
         <>
+          {receipt && <h3>01 / The track</h3>}
           <MusicFields b={b} change={change} review={review} />
           <label>
             Favourite timestamp (optional)
@@ -351,20 +357,59 @@ export default function Editor({
               onChange={(e) => change({ ...b, time: e.target.value })}
             />
           </label>
-          <Field
-            label="Favourite lyrics (optional)"
-            rows={3}
-            limit={limits.lyrics}
-            value={b.lyrics}
-            onChange={(lyrics) => change({ ...b, lyrics })}
-          />
-          <Field
-            label="Personal message (optional)"
-            rows={3}
-            limit={limits.message}
-            value={b.message}
-            onChange={(message) => change({ ...b, message })}
-          />
+          {receipt ? (
+            <>
+              <hr />
+              <h3>02 / The story</h3>
+              <Field
+                label="Dedication (optional)"
+                rows={3}
+                limit={limits.message}
+                value={receipt.dedication}
+                onChange={(dedication) => updateReceipt({ dedication })}
+              />
+              <Field
+                label="Listening memory (optional)"
+                rows={4}
+                limit={limits.memory}
+                value={receipt.memory}
+                onChange={(memory) => updateReceipt({ memory })}
+              />
+              <div className="grid sm:grid-cols-2 gap-3">
+                <label>
+                  Listening date (optional)
+                  <input
+                    type="date"
+                    value={receipt.day}
+                    onChange={(e) => updateReceipt({ day: e.target.value })}
+                  />
+                </label>
+                <Field
+                  label="Where (optional)"
+                  limit={limits.location}
+                  value={receipt.place}
+                  onChange={(place) => updateReceipt({ place })}
+                />
+              </div>
+            </>
+          ) : (
+            <>
+              <Field
+                label="Favourite lyrics (optional)"
+                rows={3}
+                limit={limits.lyrics}
+                value={b.lyrics}
+                onChange={(lyrics) => change({ ...b, lyrics })}
+              />
+              <Field
+                label="Personal message (optional)"
+                rows={3}
+                limit={limits.message}
+                value={b.message}
+                onChange={(message) => change({ ...b, message })}
+              />
+            </>
+          )}
         </>
       );
     case "Divider":

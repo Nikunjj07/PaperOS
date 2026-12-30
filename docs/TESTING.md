@@ -1,5 +1,9 @@
 # Verification
 
+With explicit live authorization and hosted credentials in `.env.local`, run `npx tsx@4.21.0 --env-file=.env.local scripts/verify-music.ts --live`. This runs local server code against a disposable hosted mailbox. It exercises a synthetic database confirmation without connecting to a device and removes the fixture in `finally`. It does not verify a deployed UI or physical delivery.
+
+Music Memories: run `pnpm test` for calendar dates, length limits, Surprise exclusion and decoding a rendered Spotify QR. Run `pnpm build` then `pnpm e2e` for widths from 360 to 1440 px, a mobile receipt with synthetic artwork, manual metadata, dedication, listening date, place and memory, plus owner confirmation and archived PNG recovery. The fixture simulates Bluetooth. Physical acceptance still requires the owner to print a receipt and scan the QR on paper.
+
 Spotify: parser tests use synthetic metadata with entities and multiple artists, check link boundaries, byte limits, image host restrictions, deduplication and compatibility with older Music blocks. Chrome intercepts metadata and cover requests locally to test editing during lookup, changing links, including artwork and manual fallback. For a live smoke check use a public Spotify track at `/send/music` without sending the letter.
 
 With explicit approval only, `node --env-file=.env.local scripts/verify-launch.mjs --live https://paperos-weld.vercel.app` exercises production submission and live service-side retrieval. It creates a scheduled synthetic request, briefly visible in counts, isolates it before claiming, then cleans up. One intake rate-limit hit remains until expiry. This does not test a physical print or mark mail delivered.

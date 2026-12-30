@@ -1,7 +1,8 @@
 "use client";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Bluetooth, Printer, Mail } from "lucide-react";
+import { Bluetooth, Printer, Mail, Disc3 } from "lucide-react";
+import Link from "next/link";
 import { Brand } from "./Header";
 import { Settings } from "./Settings";
 import { Archive } from "./Archive";
@@ -26,7 +27,6 @@ type Stats = {
   token: string | null;
 };
 const upcoming = [
-  "Music Memories",
   "Location Souvenirs",
   "Pocket Planetarium",
   "The Visitor Archive",
@@ -238,6 +238,11 @@ export default function Dashboard() {
                   <h3>Letters from Everywhere</h3>
                   <small>{stats.available} ready · Open mailbox →</small>
                 </button>
+                <Link className="panel appLink" href="/music-memories">
+                  <Disc3 />
+                  <h3>Music Memories</h3>
+                  <small>Create a music receipt →</small>
+                </Link>
                 {upcoming.map((name) => (
                   <article className="panel" key={name}>
                     <small>Upcoming</small>
