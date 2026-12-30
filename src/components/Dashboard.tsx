@@ -1,5 +1,5 @@
 "use client";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Bluetooth, Printer, Mail } from "lucide-react";
 import { Brand } from "./Header";
@@ -13,8 +13,9 @@ import {
   type Preferences,
 } from "@/lib/letters";
 import { compatibility, SC03h } from "@/lib/printer";
-import { calibration, tests } from "@/lib/calibration";
-import type { Bitmap } from "@/lib/render";
+import { grayEnergy } from "@/lib/gray";
+import { browserNoteSample, calibration, tests } from "@/lib/calibration";
+import { nativeGray, type Bitmap } from "@/lib/render";
 type Stats = {
   available: number;
   printed: number;
@@ -49,7 +50,17 @@ export default function Dashboard() {
     [later, defer] = useState(false);
   const [error, warn] = useState(""),
     [message, note] = useState("");
-  const [driver] = useState(() => new SC03h(status));
+  // Fast Refresh preserves state but invalidates memoized values. Recreate the
+  // driver on code updates so an old print signature cannot survive an upgrade.
+  const [sample, setSample] = useState<number>();
+  const driver = useMemo(
+    () =>
+      new SC03h((on) => {
+        status(on);
+        if (!on) setSample(undefined);
+      }, warn),
+    [],
+  );
   const lock = useRef(false),
     generation = useRef(0);
   const refresh = useCallback(async () => {
@@ -80,6 +91,8 @@ export default function Dashboard() {
     };
   }, [driver, refresh]);
   const prefs = stats?.settings ?? defaults;
+  const gray = nativeGray(prefs);
+  const needsTest = gray && !driver.grayReady(prefs.depth);
   async function run(fn: () => Promise<void>) {
     if (lock.current) return;
     lock.current = true;
@@ -97,9 +110,9 @@ export default function Dashboard() {
     }
   }
   const transmit = (bitmap: Bitmap) =>
-    driver.print(bitmap, prefs.density, (n) => note(`Printing… ${n}%`));
+    driver.print(bitmap, (n) => note(`Printing… ${n}%`));
   async function blind(retry = false) {
-    if (!driver.isConnected() || !stats || offline)
+    if (!driver.isConnected() || !stats || offline || needsTest)
       throw Error("Reconnect and refresh before printing.");
     note("Preparing your letter…");
     const { content, date, token } = await api<{
@@ -129,7 +142,8 @@ export default function Dashboard() {
     }
     note("");
   }
-  const ready = connected && !busy && !stats?.active && !offline;
+  const idle = connected && !busy && !stats?.active && !offline;
+  const ready = idle && !needsTest;
   return (
     <>
       <header>
@@ -206,6 +220,15 @@ export default function Dashboard() {
         )}
         {!error && message && <p role="status">{message}</p>}
         {!stats && !offline && <p>Checking mailbox…</p>}
+        {needsTest && (tab === "Mailbox" || tab === "Archive") && (
+          <p className="panel">
+            Grayscale needs a confirmed strip for this connection and depth.{" "}
+            <button disabled={busy} onClick={() => go("Printer")}>
+              Open printer tests
+            </button>{" "}
+            Or turn off Native grayscale in Settings for monochrome.
+          </p>
+        )}
         {stats && (
           <>
             {tab === "Applications" && (
@@ -260,7 +283,7 @@ export default function Dashboard() {
                           Yes, archive it
                         </button>
                         <button
-                          disabled={!connected || !!offline}
+                          disabled={!connected || !!offline || needsTest}
                           onClick={() => run(() => blind(true))}
                         >
                           Print again
@@ -298,6 +321,7 @@ export default function Dashboard() {
             {tab === "Settings" && <Settings initial={prefs} saved={refresh} />}
             {tab === "Archive" && (
               <Archive
+                key={JSON.stringify(prefs)}
                 prefs={prefs}
                 ready={ready}
                 reprint={(b) =>
@@ -316,12 +340,158 @@ export default function Dashboard() {
                   {driver.device?.name}
                 </p>
                 <p>
-                  SC03h · 384 dots · 1-bit image mode · AE30 / AE01 · paper,
-                  lid, temperature and power alerts.
+                  SC03h · 384 dots ·{" "}
+                  {prefs.printType === "text"
+                    ? "Text"
+                    : gray
+                      ? "Native grayscale"
+                      : "Image"}{" "}
+                  · depth {prefs.depth}/7 ·{" "}
+                  {gray
+                    ? `Android reference · energy ${grayEnergy(prefs.depth)}`
+                    : "fixed normal energy"}
                 </p>
+                <div className="stack">
+                  <h3>Sticky note comparison</h3>
+                  <p>
+                    Print one short note using the printer’s experimental text
+                    mode or its usual 1-bit image mode. Both use the same
+                    pixels, energy 5000 and speed 10.
+                  </p>
+                  <small>
+                    {prefs.thermal
+                      ? `Thermal font · ${prefs.bold ? "bold" : "regular"}.`
+                      : "Crisp text sample."}{" "}
+                    Start with a cool printer. Let it cool before comparing.
+                    This clears grayscale approval for this connection.
+                  </small>
+                  <div className="row">
+                    {(["text", "image"] as const).map((mode) => (
+                      <button
+                        key={mode}
+                        disabled={!idle}
+                        onClick={() =>
+                          run(async () => {
+                            const bitmap = await browserNoteSample(prefs);
+                            setSample(undefined);
+                            await driver.testNote(bitmap, mode, (n) =>
+                              note(`Printing ${mode} sample… ${n}%`),
+                            );
+                            note(
+                              `Sent the ${mode} sample. Check the checkbox, the lettering and both horizontal lines.`,
+                            );
+                          })
+                        }
+                      >
+                        Print note · {mode} mode
+                      </button>
+                    ))}
+                  </div>
+                </div>
+                {gray && (
+                  <div className="stack">
+                    <h3>Check 16 shades</h3>
+                    {prefs.depth > 4 && (
+                      <strong>
+                        Energy setting is {(prefs.depth - 4) * 15}% above level
+                        4. Start at 4 and allow full cooling between tests.
+                      </strong>
+                    )}
+                    <p>
+                      Experimental on this printer. Run one short strip at depth{" "}
+                      {prefs.depth}. Check for separated bars fading from black
+                      on the left to white on the right, on clean white paper.
+                    </p>
+                    <div
+                      className="flex gap-1 bg-white p-3"
+                      aria-label="Expected shade order"
+                    >
+                      {Array.from({ length: 16 }, (_, i) => (
+                        <span
+                          key={i}
+                          className="h-7 flex-1"
+                          style={{
+                            background: `rgb(${i * 17} ${i * 17} ${i * 17})`,
+                          }}
+                        />
+                      ))}
+                    </div>
+                    <small>
+                      Stop if inverted, solid, blank, garbled or unusually hot.
+                      Switch off the printer and disable Native grayscale in
+                      Settings. Never retry a hot printer.
+                    </small>
+                    {stats.active && (
+                      <p>
+                        Resolve the current job first. For an uncertain retry
+                        you can switch to monochrome in Settings.
+                      </p>
+                    )}
+                    {connected && sample === prefs.depth ? (
+                      <div className="row">
+                        <button
+                          disabled={!idle}
+                          className="primary"
+                          onClick={() =>
+                            run(async () => {
+                              driver.confirmGray(prefs.depth);
+                              setSample(undefined);
+                              note(
+                                "Grayscale confirmed for this connection and depth.",
+                              );
+                            })
+                          }
+                        >
+                          Bars printed correctly
+                        </button>
+                        <button
+                          disabled={busy}
+                          onClick={() => {
+                            driver.disconnect();
+                            go("Settings");
+                            note(
+                              "Grayscale not approved. Turn off Native grayscale and save.",
+                            );
+                          }}
+                        >
+                          Failed · disconnect
+                        </button>
+                      </div>
+                    ) : (
+                      <button
+                        disabled={!idle}
+                        onClick={() =>
+                          run(async () => {
+                            if (
+                              prefs.depth > 4 &&
+                              !window.confirm(
+                                `Depth ${prefs.depth} now increases head energy to ${grayEnergy(prefs.depth)} (level 4: 4100). Only proceed with a cool printer. Print one short test strip?`,
+                              )
+                            )
+                              return;
+                            setSample(undefined);
+                            await driver.testGray(prefs.depth, (n) =>
+                              note(`Testing grayscale… ${n}%`),
+                            );
+                            setSample(prefs.depth);
+                            note("Inspect the paper before confirming.");
+                          })
+                        }
+                      >
+                        Print grayscale test
+                      </button>
+                    )}
+                    {connected && !needsTest && (
+                      <small>Grayscale ready for this connection.</small>
+                    )}
+                  </div>
+                )}
                 <small>
-                  Allow about 12 mm extra feed. Check the printed 20 mm bar and
-                  scan the QR code. Test transfers never change the mailbox.
+                  {gray
+                    ? "Allow about 2 mm lead-in and 12 mm extra feed."
+                    : "Depth comparison prints seven samples at one heat setting. Allow about 12 mm extra feed."}{" "}
+                  Each separate test feeds paper. Print quality check combines
+                  text, solid marks and mountains in one print.
                 </small>
                 {!connected && (
                   <div className="row">
@@ -342,20 +512,26 @@ export default function Dashboard() {
                   </div>
                 )}
                 <div className="row">
-                  {tests.map((t) => (
-                    <button
-                      key={t}
-                      disabled={!ready}
-                      onClick={() =>
-                        run(async () => {
-                          await transmit(await calibration(t, prefs));
-                          note("Test sent. Check the paper.");
-                        })
-                      }
-                    >
-                      {t}
-                    </button>
-                  ))}
+                  {tests
+                    .filter((t) => !gray || t !== "Depth comparison")
+                    .map((t) => (
+                      <button
+                        key={t}
+                        disabled={!ready}
+                        onClick={() =>
+                          run(async () => {
+                            await transmit(await calibration(t, prefs));
+                            note(
+                              t === "Print quality check"
+                                ? "Check the paper: three solid squares and continuous lines should appear between the text and mountains."
+                                : "Test sent. Check the paper.",
+                            );
+                          })
+                        }
+                      >
+                        {t}
+                      </button>
+                    ))}
                 </div>
               </section>
             )}

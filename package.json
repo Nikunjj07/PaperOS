@@ -8,6 +8,7 @@
     "start": "next start",
     "lint": "eslint src tests",
     "typecheck": "tsc --noEmit",
+    "check:supabase": "node --env-file=.env.local scripts/check-supabase.mjs",
     "test": "vitest run tests/unit",
     "e2e": "playwright test"
   },
@@ -17,6 +18,7 @@
     "@napi-rs/canvas": "1.2.1",
     "@supabase/supabase-js": "^2.99.0",
     "lucide-react": "^0.577.0",
+    "lzo1x": "1.0.1",
     "next": "16.5.3",
     "qrcode": "^1.5.4",
     "react": "^19.2.0",
@@ -37,11 +39,15 @@
     "eslint-config-next": "16.5.3",
     "jsqr": "^1.4.0",
     "prettier": "^3",
+    "supabase": "3.8.0",
     "tailwindcss": "^4",
     "typescript": "~5.9.3",
     "vitest": "^4"
   },
   "pnpm": {
+    "overrides": {
+      "lzo1x>lzo": "-"
+    },
     "onlyBuiltDependencies": [
       "sharp",
       "esbuild"

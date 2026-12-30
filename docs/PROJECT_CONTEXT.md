@@ -3,7 +3,7 @@ PaperOS turns digital notes into physical discoveries on a Spenco CR40 SC03h (56
 
 Anyone chooses Letter (500), Photograph or Doodle (100 caption), Postcard (200 plus optional location), Music (Spotify/YouTube/Apple Music QR, 150 excerpt and 150 message), Time Capsule (schedule any format), Surprise (500 combined). Compose, preview measured monochrome, optionally sign (name 30) or stay anonymous, optionally schedule in local time, review and send once. Success: “Your letter is on its way.”
 
-One authorized owner sees counts only. Poll without payloads. Database UTC availability then creation then ID. Explicit Print Next claims and renders offscreen. Uncertain transfers need human resolution. Archive only confirmed deliveries. Reprints independent. Owner controls intake, paper, density, padding, dithering and effects.
+One authorized owner sees counts only. Poll without payloads. Database UTC availability then creation then ID. Explicit Print Next claims and renders offscreen. Uncertain transfers need human resolution. Archive only confirmed deliveries. Reprints independent. Owner controls intake, paper, padding, dithering and effects. Only manual Text or Image profiles; default Image at software depth 4/7, regular text, contrast 100%, sharpness 0%. Monochrome uses fixed normal energy. Image can opt into experimental 16-shade preview and printing with capped grayscale energy and manual strip approval per connection and depth.
 
 Music Memories, Location Souvenirs, Pocket Planetarium, The Visitor Archive, The Infinite Rabbit Hole and The Case File are upcoming. Defer multi-owner UI, native clients, tracking, voice, automation and bridges. Open: actual feed, resolution and BLE behaviour.
 

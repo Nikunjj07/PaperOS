@@ -1,4 +1,5 @@
 import QR from "qrcode";
+import { thermalFont } from "./thermal-font";
 export const width = 384,
   dots = 8,
   feed = 12;
@@ -6,12 +7,44 @@ export const fonts = {
   Classic: "Lora",
   Handwritten: "Caveat",
   Typewriter: "Courier Prime",
+  Crisp: "Print Sans",
+  CrispBold: "Print Sans Bold",
 };
-export type Face = keyof typeof fonts;
+export type Face = Exclude<keyof typeof fonts, "Crisp" | "CrispBold">;
+export const crispThreshold = 160;
 export type Align = "left" | "center" | "right";
 export type Method = "atkinson" | "floyd" | "threshold";
-export type Config = { padding: number; maxHeight: number; dithering: Method };
-export type Bitmap = { width: number; height: number; bytes: Uint8Array };
+export type Tuning = {
+  printType: "text" | "image";
+  nativeGray: boolean;
+  depth: number;
+  bold: boolean;
+  crisp: boolean;
+  thermal: boolean;
+  contrast: number;
+  sharpness: number;
+};
+export const tuning: Tuning = {
+  printType: "image",
+  nativeGray: false,
+  depth: 4,
+  bold: false,
+  crisp: false,
+  thermal: false,
+  contrast: 100,
+  sharpness: 0,
+};
+export type Config = Tuning & {
+  padding: number;
+  maxHeight: number;
+  dithering: Method;
+};
+type Raster = { width: number; height: number; bytes: Uint8Array };
+export type GrayBitmap = Raster & { format: "gray16"; depth: number };
+export type Bitmap = (Raster & { format?: "mono" }) | GrayBitmap;
+export function nativeGray(config: Tuning) {
+  return config.printType === "image" && config.nativeGray;
+}
 type DrawImage = { width: number; height: number };
 export type Element =
   | { kind: "text"; value: string; face?: Face; align?: Align; size?: number }
@@ -53,7 +86,13 @@ export function wrap(
   }
   return lines;
 }
-export function mono(data: Uint8ClampedArray, w: number, method: Method) {
+export function mono(
+  data: Uint8ClampedArray,
+  w: number,
+  method: Method | "gray16",
+  photo?: Tuning,
+  threshold = 145,
+) {
   const pixels = new Float32Array(data.length / 4);
   for (let i = 0; i < pixels.length; i++) {
     const n = i * 4;
@@ -62,6 +101,22 @@ export function mono(data: Uint8ClampedArray, w: number, method: Method) {
       ((data[n] * 0.299 + data[n + 1] * 0.587 + data[n + 2] * 0.114 - 255) *
         data[n + 3]) /
         255;
+  }
+  if (photo) {
+    // Apply local contrast before diffusion. Never sharpen the quantization noise.
+    const source = photo.sharpness ? pixels.slice() : undefined;
+    // Native grayscale depth changes the energy command only.
+    const gamma = method === "gray16" ? 1 : 1 + (photo.depth - 4) * 0.15;
+    for (let i = 0; i < pixels.length; i++) {
+      let v = pixels[i];
+      if (source && i >= w && i + w < pixels.length && i % w && i % w < w - 1) {
+        const mean =
+          (source[i - 1] + source[i + 1] + source[i - w] + source[i + w]) / 4;
+        v += ((v - mean) * photo.sharpness) / 100;
+      }
+      v = 128 + ((v - 128) * photo.contrast) / 100;
+      pixels[i] = 255 * Math.pow(Math.max(0, Math.min(1, v / 255)), gamma);
+    }
   }
   const spread =
     method === "threshold"
@@ -82,7 +137,12 @@ export function mono(data: Uint8ClampedArray, w: number, method: Method) {
             [1, 1, 1],
           ];
   for (let i = 0; i < pixels.length; i++) {
-    const y = pixels[i] < 145 ? 0 : 255;
+    const y =
+      method === "gray16"
+        ? Math.round(Math.min(255, Math.max(0, pixels[i])) / 17) * 17
+        : pixels[i] < threshold
+          ? 0
+          : 255;
     const error = (pixels[i] - y) / 16;
     for (const [dx, dy, m] of spread) {
       const j = i + dy * w + dx;
@@ -100,6 +160,24 @@ export function pack(data: Uint8ClampedArray) {
     if (data[4 * i] === 0) bytes[i >> 3] |= 1 << (i % 8);
   return { width, height: bytes.length / 48, bytes };
 }
+export function packGray(data: Uint8ClampedArray, depth: number): GrayBitmap {
+  if (!data.length || data.length % (width * 4))
+    throw Error("Incomplete gray row.");
+  const bytes = new Uint8Array(data.length / 8);
+  for (let i = 0; i < bytes.length; i++) {
+    // The left pixel goes in the low nibble; white = 0, black = 15.
+    const left = 15 - Math.round(data[8 * i] / 17);
+    const right = 15 - Math.round(data[8 * i + 4] / 17);
+    bytes[i] = left | (right << 4);
+  }
+  return {
+    format: "gray16",
+    width,
+    height: bytes.length / (width / 2),
+    bytes,
+    depth,
+  };
+}
 export const lengthMM = (h: number) => h / dots;
 export const scaledHeight = (image: DrawImage, w: number) =>
   Math.max(1, Math.round((image.height * w) / image.width));
@@ -113,37 +191,88 @@ export function render(
   canvas: HTMLCanvasElement,
   doc: Printable,
   config: Config,
-) {
+): Bitmap {
   canvas.width = width;
   const ctx = canvas.getContext("2d", { willReadFrequently: true })!;
   const p = config.padding,
     w = width - 2 * p;
   let y = p;
   const draws: (() => void)[] = [];
+  const gray = nativeGray(config);
+  const softwareOffset = gray ? 0 : config.depth - 4;
+  const photos: { top: number; image: ImageData }[] = [];
   for (const e of doc.elements) {
     const top = y;
     switch (e.kind) {
       case "text": {
         const size = e.size ?? (e.face === "Handwritten" ? 28 : 24);
-        const font = `${size}px "${fonts[e.face ?? "Classic"]}"`;
+        const face = e.face ?? "Classic";
+        const lh = Math.ceil(size * 1.4);
+        if (config.thermal && face === "Classic") {
+          const bitmap = thermalFont(size, config.bold);
+          const value = e.value.normalize("NFC");
+          // Fall back as a whole for scripts requiring shaping or bidi layout.
+          if (bitmap.supports(value)) {
+            const lines = wrap(value, w - 4, bitmap.measure);
+            draws.push(() => {
+              lines.forEach((line, i) => {
+                const length = bitmap.measure(line);
+                const x =
+                  e.align === "center"
+                    ? Math.floor((width - length) / 2)
+                    : e.align === "right"
+                      ? width - p - 2 - length
+                      : p + 2;
+                bitmap.draw(ctx, line, x, top + i * lh + size);
+              });
+            });
+            y += lines.length * lh;
+            break;
+          }
+        }
+        const crisp = (config.crisp || config.thermal) && face === "Classic";
+        const printFace = crisp ? (config.bold ? "CrispBold" : "Crisp") : face;
+        const font = `${size}px "${fonts[printFace]}"`;
         ctx.font = font;
         const lines = wrap(e.value, w - 4, (t) => ctx.measureText(t).width);
-        const lh = Math.ceil(size * 1.4);
         draws.push(() => {
           ctx.font = font;
           ctx.textAlign = e.align ?? "left";
-          lines.forEach((line, i) =>
-            ctx.fillText(
-              line,
-              e.align === "center"
-                ? 192
-                : e.align === "right"
-                  ? width - p - 2
-                  : p + 2,
-              top + i * lh + size,
-              w - 4,
-            ),
-          );
+          const x =
+            e.align === "center"
+              ? 192
+              : e.align === "right"
+                ? width - p - 2
+                : p + 2;
+          ctx.save();
+          ctx.lineJoin = "round";
+          // Thin serif stems can fall to one dot after thresholding. Reinforce
+          // glyph outlines only, before thresholding, without changing layout.
+          // Use the actual font weights for Print Sans to keep counters open.
+          const stroke = crisp
+            ? 0
+            : (config.bold ? 0.85 : 0) +
+              (gray ? 0.55 : config.printType === "text" ? 0.35 : 0) +
+              Math.max(0, softwareOffset) * 0.18;
+          if (stroke) ctx.lineWidth = stroke;
+          lines.forEach((line, i) => {
+            const baseline = top + i * lh + size;
+            ctx.fillText(line, x, baseline, w - 4);
+            if (stroke) ctx.strokeText(line, x, baseline, w - 4);
+          });
+          if (crisp) {
+            // Retain marginal edges as solid dots without thickening every stem.
+            const glyphs = ctx.getImageData(p, top, w, lines.length * lh);
+            mono(
+              glyphs.data,
+              w,
+              "threshold",
+              undefined,
+              crispThreshold + softwareOffset * 12,
+            );
+            ctx.putImageData(glyphs, p, top);
+          }
+          ctx.restore();
         });
         y += lines.length * lh;
         break;
@@ -153,8 +282,16 @@ export function render(
         draws.push(() => {
           ctx.drawImage(e.source as CanvasImageSource, p, top, w, h);
           const img = ctx.getImageData(p, top, w, h);
-          mono(img.data, w, e.ink ? "threshold" : config.dithering);
-          ctx.putImageData(img, p, top);
+          const thresholdOnly = e.ink || config.printType === "text";
+          mono(
+            img.data,
+            w,
+            thresholdOnly ? "threshold" : gray ? "gray16" : config.dithering,
+            e.ink ? undefined : config,
+            e.ink ? 145 + softwareOffset * 12 : 145,
+          );
+          if (gray && !e.ink) photos.push({ top, image: img });
+          else ctx.putImageData(img, p, top);
         });
         y += h;
         break;
@@ -233,7 +370,16 @@ export function render(
   }
   draws.forEach((draw) => draw());
   const img = ctx.getImageData(0, 0, width, height);
-  mono(img.data, width, "threshold");
+  mono(img.data, width, "threshold", undefined, 145 + softwareOffset * 12);
+  // Keep QR modules and text binary; restore only the quantized photo regions.
+  for (const { top, image } of photos) {
+    for (let row = 0; row < image.height; row++) {
+      img.data.set(
+        image.data.subarray(row * w * 4, (row + 1) * w * 4),
+        ((top + row) * width + p) * 4,
+      );
+    }
+  }
   ctx.putImageData(img, 0, 0);
-  return pack(img.data);
+  return gray ? packGray(img.data, config.depth) : pack(img.data);
 }

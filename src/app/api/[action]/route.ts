@@ -53,7 +53,7 @@ export async function POST(
         })
         .parse(body);
       const { data, error } =
-        await db.client.auth.signInWithPassword(credentials);
+        await db.auth.signInWithPassword(credentials);
       if (error || !data.session || data.user.id !== db.owner)
         throw new Problem(
           401,

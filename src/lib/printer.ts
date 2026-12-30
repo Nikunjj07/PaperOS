@@ -1,15 +1,11 @@
-import type { Bitmap } from "./render";
+import type { Bitmap, GrayBitmap } from "./render";
+import { grayBlocks, grayEnergy, graySample } from "./gray";
 
-export type Density = "light" | "normal" | "dark";
 export interface PrinterDriver {
   connect(diagnostic?: boolean): Promise<void>;
   disconnect(): void;
   isConnected(): boolean;
-  print(
-    bitmap: Bitmap,
-    density: Density,
-    progress: (percent: number) => void,
-  ): Promise<void>;
+  print(bitmap: Bitmap, progress: (percent: number) => void): Promise<void>;
 }
 export const supported = (name?: string) =>
   !!name && /^SC03h-[0-9a-fA-F]{4}$/.test(name);
@@ -41,7 +37,13 @@ export function frame(op: number, data: number[] | Uint8Array) {
     255,
   ]);
 }
-export function job({ width, height, bytes }: Bitmap, density: Density) {
+export type NoteMode = "text" | "image";
+export function job(
+  { width, height, bytes }: Bitmap,
+  mode: NoteMode = "image",
+) {
+  if (mode !== "image" && (mode !== "text" || height !== 120))
+    throw Error("Hardware text mode is limited to the short note test.");
   if (
     width !== 384 ||
     !Number.isInteger(height) ||
@@ -50,12 +52,12 @@ export function job({ width, height, bytes }: Bitmap, density: Density) {
     bytes.length !== 48 * height
   )
     throw Error("Invalid bitmap.");
-  const heat = { light: 4250, normal: 5000, dark: 5750 }[density];
-  if (!heat) throw Error("Invalid density.");
+  // Change only BE for the controlled trial. Keep the usual energy and A2 rows.
+  const heat = 5000;
   const packets = [
     frame(0xa4, [51]),
     frame(0xaf, [heat, heat >> 8]),
-    frame(0xbe, [0]),
+    frame(0xbe, [mode === "text" ? 1 : 0]),
     frame(0xbd, [10]),
   ];
   for (let i = 0; i < bytes.length; i += 48)
@@ -63,7 +65,46 @@ export function job({ width, height, bytes }: Bitmap, density: Density) {
   packets.push(frame(0xbd, [25]), frame(0xa1, [48, 0]), frame(0xa1, [48, 0]));
   return Uint8Array.from(packets.flatMap((p) => Array.from(p)));
 }
+export function grayJob(bitmap: GrayBitmap) {
+  const energy = grayEnergy(bitmap.depth);
+  const blocks = grayBlocks(bitmap);
+  return [
+    { data: frame(0xaf, [energy, energy >> 8]), pause: 30 },
+    { data: frame(0xbe, [0, 1]), pause: 30 },
+    // The reference encoder inserts speed between CF blocks only.
+    ...blocks.map(({ payload, pause }, index) => ({
+      data: index
+        ? Uint8Array.from([...frame(0xbd, [40]), ...frame(0xcf, payload)])
+        : frame(0xcf, payload),
+      pause,
+    })),
+    { data: frame(0xa1, [48, 0]), pause: 30 },
+    { data: frame(0xa1, [48, 0]), pause: 30 },
+  ];
+}
+
+function monoJob(bitmap: Bitmap, mode: NoteMode) {
+  const bytes = job(bitmap, mode);
+  const bursts = [];
+  const size = 22 * 180;
+  for (let i = 0; i < bytes.length; i += size) {
+    const data = bytes.subarray(i, i + size);
+    let dots = 0;
+    for (let byte of data) {
+      while (byte) {
+        byte &= byte - 1;
+        dots++;
+      }
+    }
+    bursts.push({
+      data,
+      pause: data.length < size ? 30 : dots > data.length * 4 ? 1200 : 600,
+    });
+  }
+  return bursts;
+}
 export class Replies {
+  overheated = false;
   private pending: number[] = [];
   paused = false;
   status?: number;
@@ -85,10 +126,18 @@ export class Replies {
       )
         continue;
       if (p[2] === 0xae) this.paused = p[6] === 16;
-      if (p[2] === 0xa3) this.status = p[6];
+      if (p[2] === 0xa3) {
+        this.status = p[6];
+        // A later "ready" in the same notification must not erase a heat fault.
+        if (this.status & 4) this.overheated = true;
+      }
     }
   }
   check() {
+    if (this.overheated)
+      throw Error(
+        "Printer too hot. Let it cool completely before reconnecting.",
+      );
     const s = this.status ?? 0;
     const issue = [
       "Out of paper",
@@ -117,12 +166,48 @@ export async function bounded<T>(task: Promise<T>, ms = 6000) {
   }
 }
 export class SC03h implements PrinterDriver {
+  private tested?: number;
+  private approved?: number;
+  grayReady(depth: number) {
+    return this.isConnected() && this.approved === depth;
+  }
+  async testGray(depth: number, progress: (percent: number) => void) {
+    if (this.busy || !this.isConnected())
+      throw Error("Connect an idle printer first.");
+    this.approved = this.tested = undefined;
+    await this.transfer(graySample(depth), progress);
+    if (this.isConnected()) this.tested = depth;
+  }
+  confirmGray(depth: number) {
+    if (!this.isConnected() || this.tested !== depth)
+      throw Error("Run the grayscale test at this depth first.");
+    this.approved = depth;
+    this.tested = undefined;
+  }
+  private coolUntil = 0;
+  private checkCooldown() {
+    try {
+      const until = Number(window.localStorage.getItem("paperos:coolUntil"));
+      if (Number.isFinite(until))
+        this.coolUntil = Math.max(this.coolUntil, until);
+    } catch {
+      // Storage may be disabled. The driver's in-memory lock still applies.
+    }
+    const seconds = Math.ceil((this.coolUntil - Date.now()) / 1000);
+    if (seconds > 0)
+      throw Error(
+        `Overheat warning. Wait at least ${seconds}s and reconnect only when fully cool.`,
+      );
+  }
   device?: BluetoothDevice;
   private out?: BluetoothRemoteGATTCharacteristic;
   private subscriptions: BluetoothRemoteGATTCharacteristic[] = [];
   private replies = new Replies();
   private busy = false;
-  constructor(private changed: (connected: boolean) => void) {}
+  constructor(
+    private changed: (connected: boolean) => void,
+    private warn?: (message: string) => void,
+  ) {}
   isConnected() {
     return !!(this.out && this.device?.gatt?.connected);
   }
@@ -130,8 +215,24 @@ export class SC03h implements PrinterDriver {
     const v = (event.target as BluetoothRemoteGATTCharacteristic).value;
     if (v)
       this.replies.accept(new Uint8Array(v.buffer, v.byteOffset, v.byteLength));
+    if (this.replies.overheated) {
+      this.coolUntil = Date.now() + 60000;
+      try {
+        window.localStorage.setItem(
+          "paperos:coolUntil",
+          String(this.coolUntil),
+        );
+      } catch {
+        // In-memory lock remains active.
+      }
+      this.disconnect();
+      this.warn?.(
+        "Overheat warning. Leave the printer off for at least a minute and reconnect only when fully cool.",
+      );
+    }
   };
   private lost = () => {
+    this.approved = this.tested = undefined;
     this.out = undefined;
     this.subscriptions.forEach((c) =>
       c.removeEventListener("characteristicvaluechanged", this.notify),
@@ -146,6 +247,7 @@ export class SC03h implements PrinterDriver {
   }
   async connect(diagnostic = false, reconnect = false) {
     if (this.busy) throw Error("Printer busy.");
+    this.checkCooldown();
     const issue = compatibility();
     if (issue) throw Error(issue);
     this.disconnect();
@@ -189,6 +291,8 @@ export class SC03h implements PrinterDriver {
         )
       )
         throw Error("Missing SC03h status channel.");
+      this.replies.check();
+      if (!server.connected) throw Error("Printer disconnected during setup.");
       this.out = out;
       this.changed(true);
     } catch (e) {
@@ -214,12 +318,15 @@ export class SC03h implements PrinterDriver {
       throw Error("Transfer expired. Check the paper before retrying.");
     if (!this.isConnected() || !this.out) throw Error("Printer disconnected.");
     await bounded(this.out.writeValueWithoutResponse(data));
+    this.replies.check();
   }
   private async query() {
+    this.replies.check();
     this.replies.status = undefined;
     await this.write(frame(0xa3, [0]));
     const end = Date.now() + 5000;
     while (this.replies.status === undefined) {
+      this.replies.check();
       if (!this.isConnected() || Date.now() > end)
         throw Error("No status reply. Check the printer and reconnect.");
       await sleep(40);
@@ -228,28 +335,54 @@ export class SC03h implements PrinterDriver {
     if (this.replies.status & 128)
       throw Error("Printer still busy. Check the paper before retrying.");
   }
-  async print(
+  async print(bitmap: Bitmap, progress: (percent: number) => void) {
+    if (bitmap.format === "gray16" && !this.grayReady(bitmap.depth))
+      throw Error(
+        "Confirm a grayscale test for this connection and depth first.",
+      );
+    return this.transfer(bitmap, progress);
+  }
+  async testNote(
     bitmap: Bitmap,
-    density: Density,
+    mode: NoteMode,
     progress: (percent: number) => void,
   ) {
+    if (bitmap.format === "gray16" || bitmap.height !== 120)
+      throw Error("Expected a short monochrome sample.");
+    if (this.busy || !this.isConnected())
+      throw Error("Connect an idle printer first.");
+    this.tested = this.approved = undefined;
+    return this.transfer(bitmap, progress, mode);
+  }
+  private async transfer(
+    bitmap: Bitmap,
+    progress: (percent: number) => void,
+    mode: NoteMode = "image",
+  ) {
     if (this.busy) throw Error("Printer busy.");
-    const data = job(bitmap, density);
+    this.checkCooldown();
+    const bursts =
+      bitmap.format === "gray16" ? grayJob(bitmap) : monoJob(bitmap, mode);
     this.busy = true;
     // Stop stale browser tabs well before the five-minute recovery window.
-    this.jobEnd = Date.now() + 180000;
+    this.jobEnd = Date.now() + (bitmap.format === "gray16" ? 255000 : 180000);
     try {
       await this.query();
-      for (let i = 0; i < data.length; i += 180) {
-        await this.write(data.slice(i, i + 180));
-        progress(Math.floor((i / data.length) * 100));
-        await sleep((i / 180 + 1) % 22 === 0 ? 300 : 30);
+      for (const [index, { data, pause }] of bursts.entries()) {
+        for (let i = 0; i < data.length; i += 180) {
+          await this.write(data.slice(i, i + 180));
+          progress(
+            Math.floor((100 * (index + i / data.length)) / bursts.length),
+          );
+          await sleep(i + 180 < data.length ? 30 : pause);
+        }
       }
       await sleep(2500);
       await this.query();
       progress(100);
     } catch (e) {
       this.disconnect();
+      if (this.replies.overheated) this.replies.check();
       throw e instanceof DOMException
         ? Error("Transfer interrupted. Check the paper and reconnect.")
         : e;

@@ -13,6 +13,7 @@ export function backend() {
   const env = z
     .object({
       SUPABASE_URL: z.url(),
+      SUPABASE_PUBLISHABLE_KEY: z.string().min(10),
       SUPABASE_SECRET_KEY: z.string().min(10),
       PAPEROS_OWNER_USER_ID: z.uuid(),
       PAPEROS_DEFAULT_MAILBOX_SLUG: z.string().min(1).default("home"),
@@ -26,12 +27,13 @@ export function backend() {
     );
   const {
     SUPABASE_URL,
+    SUPABASE_PUBLISHABLE_KEY,
     SUPABASE_SECRET_KEY,
     PAPEROS_OWNER_USER_ID: owner,
     PAPEROS_DEFAULT_MAILBOX_SLUG: box,
     PAPEROS_HOURLY_LIMIT: limit,
   } = env.data;
-  const client = createClient(SUPABASE_URL, SUPABASE_SECRET_KEY, {
+  const connect = (key: string) => createClient(SUPABASE_URL, key, {
     auth: {
       persistSession: false,
       autoRefreshToken: false,
@@ -41,6 +43,9 @@ export function backend() {
       fetch: (url, init) => fetch(url, { ...init, cache: "no-store" }),
     },
   });
+  // Keep the owner session separate from privileged RPC and storage calls.
+  const client = connect(SUPABASE_SECRET_KEY);
+  const auth = connect(SUPABASE_PUBLISHABLE_KEY).auth;
   async function op(action: string, args: object = {}) {
     const { data, error } = await client.rpc("mail_op", {
       box,
@@ -66,12 +71,12 @@ export function backend() {
     }
     return data as Record<string, unknown>;
   }
-  return { owner, client, op, limit, storage: client.storage.from("paperos") };
+  return { owner, auth, op, limit, storage: client.storage.from("paperos") };
 }
 export type Backend = ReturnType<typeof backend>;
-export async function authorized({ client, owner }: Backend) {
+export async function authorized({ auth, owner }: Backend) {
   const token = (await cookies()).get("paperos")?.value;
   if (!token) return false;
-  const { data, error } = await client.auth.getUser(token);
+  const { data, error } = await auth.getUser(token);
   return !error && data.user?.id === owner;
 }

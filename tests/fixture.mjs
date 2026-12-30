@@ -31,7 +31,8 @@ createServer(async (req, res) => {
     for await (const c of req) chunks.push(c);
     const data = Buffer.concat(chunks);
     if (path === "/") return reply({});
-    if (req.headers.apikey !== "test-only-key") return reply({}, 401);
+    const expectedKey = path.startsWith("/auth/") ? "test-public-key" : "test-only-key";
+    if (req.headers.apikey !== expectedKey) return reply({}, 401);
     if (path === "/auth/v1/token") {
       const login = JSON.parse(data);
       if (login.password !== "fixture") return reply({}, 401);

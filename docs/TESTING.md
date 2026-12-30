@@ -1,4 +1,6 @@
 # Verification
+
+Thermal lettering: verify all 204 glyphs at each of three sizes for 2×2 support, distinct uppercase I and lowercase l, integer centering, wrap, unchanged signatures, unsupported text fallback selection, identical monochrome and grayscale coverage, saved preferences and sticky note weights. Physical rendering is a separate owner check.
 Record actual runs in PROGRESS. Keep hardware observations separate.
 
 With Node 24 and dependencies installed, run in order:
@@ -18,3 +20,8 @@ Do not run `tsc` while Next is regenerating `.next/types`. Chrome stable must be
 * PostgreSQL integration: `tests/unit/mail.test.ts` loads the migration in PGlite with isolated roles, minimal auth/storage schemas, anonymous denial, owner mismatch, duplicate and rate handling, queue ordering, parallel requests, lease expiry, stale attempts, uncertain recovery and archive. PGlite serializes statements; test independent real connections in a staging Supabase project before production.
 * Playwright: `tests/fixture.mjs` emulates the HTTP contracts for Auth, PNG storage and PostgREST with the actual SQL function running in PGlite. Fake GATT is injected by Playwright. Verify desktop and narrow forms, delivery, privacy, count refresh, interrupted writes and reprints. Never use real letters in screenshots.
 * External: use DEPLOYMENT.md for real RLS, authentication and Storage, then HARDWARE.md for Windows Chrome/Edge and Android Chrome, printed samples and QR scan. Browser tests cannot establish these results.
+* Manual tuning: unit tests cover monotonic midtone coverage across seven depths, increased text coverage, QR preservation, legacy preferences, single-job comparison strip, fixed energy, and simulated in-transfer heat alerts followed by a ready status. Verify cooldown with simulated notifications only. Never induce real overheating for a test.
+
+2026-12-30 raster observations (software only): a 360×160 solid gray 145/255 patch at 100% contrast, no sharpening and Floyd–Steinberg yielded 43.2% black coverage at depth 4, 56.0% at 7. Lora 24 px “PaperOS” rendered by the server canvas in Image mode with regular strokes produced 432 and 648 black dots respectively. Physical darkness depends on the roll and printer.
+
+2026-12-30 grayscale: checked sample, solid and random rasters with an independent lzokay 2.1.0 decoder (13 LZO blocks including partial tails, exact bytes). Unit tests verify packet layout, all seven Android-derived energy commands, stable raster at levels 1/4/7, 16-level preview parity, QR decoding and approval reset. Chrome uses simulated Bluetooth to exercise cancellation and confirmation at level 6, strip approval and image transfer. These checks do not establish physical compatibility, darkness or temperature.

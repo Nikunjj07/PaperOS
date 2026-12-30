@@ -17,13 +17,15 @@ let registered = false;
 function register() {
   if (registered) return;
   for (const [name, file] of Object.entries({
-    Lora: "lora-Lora",
-    Caveat: "caveat-Caveat",
-    "Courier Prime": "courierprime-CourierPrime-Regular",
+    Lora: "lora-Lora.ttf",
+    Caveat: "caveat-Caveat.ttf",
+    "Courier Prime": "courierprime-CourierPrime-Regular.ttf",
+    "Print Sans": "dm-sans-latin-600-normal.woff2",
+    "Print Sans Bold": "dm-sans-latin-700-normal.woff2",
   })) {
     if (
       !GlobalFonts.registerFromPath(
-        path.join(process.cwd(), "public/fonts", file + ".ttf"),
+        path.join(process.cwd(), "public/fonts", file),
         name,
       )
     )

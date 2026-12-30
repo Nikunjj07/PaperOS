@@ -117,6 +117,7 @@ test("all formats, restricted owner, BLE interruption, retry, physical confirmat
   context,
 }, info) => {
   const errors: string[] = [];
+  test.setTimeout(150000);
   page.on("pageerror", (e) => errors.push(e.message));
   await page.addInitScript(fakeBluetooth);
   await page.goto("/dashboard");
@@ -262,9 +263,57 @@ test("all formats, restricted owner, BLE interruption, retry, physical confirmat
   await page.getByText("Yes, archive it").click();
   await expect(page.getByText("Archived.")).toBeVisible();
   await page.getByText("Settings", { exact: true }).click();
+  await page.getByRole("button", { name: "Text", exact: true }).click();
+  await page.getByLabel(/Print depth/).fill("6");
+  await page.getByLabel("Bold text").check();
+  await page.getByLabel("Regular text font").selectOption("thermal");
+  await expect(page.getByLabel("Thermal font sample")).toBeVisible();
+  await expect(page.getByLabel("Photo dithering")).toHaveCount(0);
   await page.getByLabel("Accept new letters").uncheck();
   await page.getByText("Save preferences").click();
   await expect(page.getByText("Preferences saved.")).toBeVisible();
+  await page.getByRole("button", { name: "Printer", exact: true }).click();
+  await expect(page.getByText(/Text · depth 6\/7/)).toBeVisible();
+  await page.getByText("Depth comparison", { exact: true }).click();
+  await expect(page.getByText("Test sent. Check the paper.")).toBeVisible({
+    timeout: 16000,
+  });
+  await page.getByText("Settings", { exact: true }).click();
+  await page.getByRole("button", { name: "Image", exact: true }).click();
+  await expect(page.getByLabel("Regular text font")).toHaveValue("thermal");
+  await page.getByLabel(/Native grayscale/).check();
+  await page.getByText("Save preferences").click();
+  await expect(page.getByText("Preferences saved.")).toBeVisible();
+  await page.getByText("Mailbox", { exact: true }).click();
+  await expect(page.getByText("Print Next Letter")).toBeDisabled();
+  await page.getByText("Open printer tests").click();
+  await page.getByRole("button", { name: "Print note · text mode" }).click();
+  await expect(page.getByText(/Sent the text sample/)).toBeVisible({
+    timeout: 12000,
+  });
+  await expect(page.getByText("Test image", { exact: true })).toBeDisabled();
+  await expect(page.getByText(/Android reference · energy 5330/)).toBeVisible();
+  page.once("dialog", (dialog) => dialog.dismiss());
+  await page.getByText("Print grayscale test").click();
+  await expect(page.getByText("Print grayscale test")).toBeEnabled();
+  await expect(page.getByText("Bars printed correctly")).toHaveCount(0);
+  page.once("dialog", (dialog) => dialog.accept());
+  await page.getByText("Print grayscale test").click();
+  await expect(page.getByText("Bars printed correctly")).toBeEnabled({
+    timeout: 12000,
+  });
+  await page.getByText("Bars printed correctly").click();
+  await expect(page.getByText("Test image", { exact: true })).toBeEnabled();
+  await page.getByRole("button", { name: "Print quality check" }).click();
+  await expect(page.getByText(/three solid squares/)).toBeVisible({
+    timeout: 16000,
+  });
+  await page.getByText("Test image", { exact: true }).click();
+  await expect(page.getByText("Test sent. Check the paper.")).toBeVisible({
+    timeout: 16000,
+  });
+  await page.getByText("Disconnect", { exact: true }).click();
+  await expect(page.getByText("Test image", { exact: true })).toBeDisabled();
   await sender.goto("/send/letter");
   await expect(sender.getByText("Submissions are paused.")).toBeVisible();
   await page.getByText("Sign out", { exact: true }).click();

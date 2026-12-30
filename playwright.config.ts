@@ -15,6 +15,7 @@ export default defineConfig({
       url: "http://127.0.0.1:3111",
       env: {
         SUPABASE_URL: "http://127.0.0.1:3112",
+        SUPABASE_PUBLISHABLE_KEY: "test-public-key",
         SUPABASE_SECRET_KEY: "test-only-key",
         PAPEROS_OWNER_USER_ID: "12121212-aaaa-4444-9999-121212121212",
         PAPEROS_DEFAULT_MAILBOX_SLUG: "home",

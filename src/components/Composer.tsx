@@ -373,7 +373,7 @@ export default function Composer({
             <div className="slip" ref={preview} />
             <small aria-live="polite">
               {height
-                ? `${lengthMM(height).toFixed(1)} mm + ~${feed} mm feed`
+                ? `${lengthMM(height).toFixed(1)} mm + ~${feed} mm feed${prefs.nativeGray && prefs.printType === "image" ? " · 16 shades + ~2 mm lead-in" : ""}`
                 : previewError || "Preparing preview…"}
             </small>
           </aside>

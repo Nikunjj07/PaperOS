@@ -1,7 +1,15 @@
 # Decisions — 2026-12-29
+
+PaperOS Thermal is an optional fixed bitmap font for regular text. Generate `src/lib/thermal-font.json` with `node scripts/build-thermal-font.mjs` using the bundled DM Sans Semibold (SIL OFL 1.1, `public/fonts/dm-sans-OFL.txt`). The same masks and integer advances drive wrapping, preview, server admission and printing. Reinforce the thinnest parts of each glyph at generation time; never dilate completed pages, QR codes, pictures or drawings. For unsupported characters render the entire block through the prior Crisp text path to preserve shaping. No automatic printer mode changes.
+
+2026-12-30 update: fixed energy 5000 applies to monochrome only. At the owner's request Native grayscale now follows the Android-derived reference through level 7 (5945), replacing the former 4100 cap. No software depth boost in this mode. Native grayscale is a separate opt-in under Image with no automatic selection or fallback. Levels above 4 require confirmation before calibration. Approval stays in memory for the current connection and tested depth. The saved preference alone cannot authorize a print. See HARDWARE.md for evidence and limits.
+
 1. Accepted: use pnpm through npx on Node 24 as pnpm isn't installed globally. Commit lockfile for reproducible Vercel installs.
 2. Accepted: follow NuPrint image mode due to lowercase hardware evidence. Avoid generic Cat Printer heat ranges and lattice commands. Physical calibration still required.
 3. Server-only Supabase client and HttpOnly, same-site access cookie. Reauthenticate after token expiry; avoids browser database permissions. Route handlers check user ID and RPC checks owner/slug. One SQL transaction per operation serializes by mailbox; fine at personal volume.
 4. Reuse Canvas layout with @napi-rs/canvas for server validation, Sharp to decode and strip metadata, PNGs in private Storage. Browser measurements remain authoritative for output. Font fallback and shaping can vary by OS. No EXIF, original uploads, external URLs or private letter caches needed.
 5. Keep Express/Redis/workers out. Stage file names transactionally; a later valid submission cleans abandoned uploads older than one hour. Persistent rate limit by hashed proxy IP; local development shares a single quota. Archive has no delete operation.
 6. PGlite + loopback HTTP fixtures exercise SQL and application clients when Docker and Supabase aren't provisioned. Playwright injects BLE only in the test browser. No application switch can enable these fixtures.
+
+## 2026-12-30 — Manual depth
+Text and Image are explicit rendering choices. Depth 1–7, bold, sharpness and contrast affect rasterization only. Retire the three hardware energy presets and use the reference image energy (5000) at all depths. Existing `density` fields are accepted and discarded on read; new values default to Image, depth 4, regular strokes, contrast 100%, sharpness 0%. No migration required. Never infer a hardware energy from the iPrint slider or switch modes based on letter contents.

@@ -1,5 +1,12 @@
 import { z } from "zod";
-import { units, render, fonts, type Printable, type Element } from "./render";
+import {
+  units,
+  render,
+  fonts,
+  tuning,
+  type Printable,
+  type Element,
+} from "./render";
 export const formats = [
   "Letter",
   "Photograph",
@@ -24,14 +31,28 @@ export const limits = {
   blocks: 8,
   media: 3,
 };
-export const preferences = z.strictObject({
-  accepting: z.boolean(),
-  effects: z.boolean(),
-  maxHeight: z.int().min(600).max(3200),
-  padding: z.int().min(8).max(32),
-  dithering: z.enum(["atkinson", "floyd", "threshold"]),
-  density: z.enum(["normal", "light", "dark"]),
-});
+export const preferences = z
+  .strictObject({
+    accepting: z.boolean(),
+    effects: z.boolean(),
+    maxHeight: z.int().min(600).max(3200),
+    padding: z.int().min(8).max(32),
+    dithering: z.enum(["atkinson", "floyd", "threshold"]),
+    printType: z.enum(["text", "image"]),
+    nativeGray: z.boolean().default(false),
+    depth: z.int().min(1).max(7),
+    bold: z.boolean(),
+    crisp: z.boolean().default(false),
+    thermal: z.boolean().default(false),
+    contrast: z.int().min(75).max(150),
+    sharpness: z.int().min(0).max(100),
+    // Accept old mailbox rows, but never forward legacy energy presets.
+    density: z.enum(["normal", "light", "dark"]).optional(),
+  })
+  .transform((value) => {
+    delete value.density;
+    return value;
+  });
 export type Preferences = z.infer<typeof preferences>;
 export const defaults: Preferences = {
   accepting: true,
@@ -39,7 +60,7 @@ export const defaults: Preferences = {
   maxHeight: 1600,
   padding: 12,
   dithering: "atkinson",
-  density: "normal",
+  ...tuning,
 };
 export function musicURL(s: string) {
   try {

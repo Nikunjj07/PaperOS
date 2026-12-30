@@ -1,4 +1,46 @@
 # Progress
+
+## Thermal bitmap lettering
+
+Production build, standalone typecheck and all three isolated Chrome scenarios passed. Regular and bold Thermal note samples each matched all 5,760 bytes between Chrome and the server canvas.
+
+Added Settings → Regular text font → Thermal, with a live sample and a matching sticky note. Classic and Crisp remain selectable and previous saved preferences are preserved. Generated and inspected 20/24/30 px bitmap sizes from the bundled DM Sans Semibold. Every ink dot of each of the 612 glyph bitmaps belongs to a solid 2×2 square. Bold adds a horizontal dot. No printer command, energy, speed or hosted preference changes. Lint and 24 unit tests passed. Physical verification pending.
+
+## Sticky note refinement
+
+Production build, standalone typecheck and all three Chrome scenarios passed with the semibold update using isolated fixtures and simulated Bluetooth.
+
+Owner found the 1-bit image note more intact than hardware text. Keep hardware text diagnostic-only. Switched the note and regular Crisp text to DM Sans 600 at threshold 160, with actual 700 for Bold. Chrome measured 3151 black dots for the two note labels compared with 3412 previously (excluding rules and checkbox). No energy, speed, or saved preference changes. Lint and 21 unit tests passed. Physical darkness remains unverified.
+
+## 2026-12-30 · Sticky note trial
+
+Final production build, standalone typecheck and all three Chrome scenarios passed, including saving Crisp text and sending the hardware text sample via simulated Bluetooth.
+
+Added manual hardware text/image comparison, then switched the fixed note to true bold DM Sans and added opt-in Crisp text for regular lettering. Chrome bitmap inspected at 384×120. Both mode jobs differ only in BE payload and checksum. Lint and 21 unit checks passed. No live settings write or physical print.
+
+## 2026-12-30 · Broken horizontal lines
+
+Owner photo shows intermittent two-dot lines with comparatively solid squares. Recreated the 384×216 quality check in Chrome with native grayscale, padding 12, regular text, default contrast and sharpness. Independently decoded all 12 LZO blocks with lzokay; exact source equality and 360 consecutive black dots on each of rows 60, 61, 94, 95. Saved the reconstructed synthetic bitmap as `public/quality-check.png` and verified localhost serves it unchanged. No physical transmission. Compare this image in iPrint before changing hardware parameters.
+
+## 2026-12-30 · Print quality
+
+Owner reported broken strokes and spacing with the grayscale strip, mountain and greeting. Native grayscale now reinforces fine text outlines by 0.55 px without changing the energy command. The server canvas rendered 1,363 black dots for the regular 24 px Lora greeting (previously 947). Added Print quality check with a single feed for text, controls and image. Build, types, lint, 20 units and three simulated Chrome scenarios passed. Physical result pending.
+
+## 2026-12-30 · Android-derived grayscale levels
+
+Chrome: all three Playwright scenarios passed, including cancellation and acceptance of the level 6 warning, manual strip approval and simulated image transfer.
+
+Owner supplied a photo of the initial grayscale strip and mountain test next to a darker iPrint to-do list. Exact test depth unknown. Replaced the grayscale 4100 ceiling with seven Android-derived AF values through 5945. Removed software depth adjustments for native grayscale only. Added a pre-test warning and confirmation above level 4. Production build, lint, standalone types and 19 unit tests passed, including all seven AF frames and identical grayscale raster bytes at 1/4/7. No physical print or hosted settings change performed.
+
+## 2026-12-30 · Optional native grayscale
+
+Added manual Image → Native grayscale, shared 16-shade preview, capped SC03h transfer and physical strip approval per connection and depth. Monochrome remains the default. Production build, typecheck, lint, 18 unit tests and all three Chrome scenarios passed with isolated fixtures. Playwright finished across a harness restart; `.last-run.json` reported passed with zero failures. The local dashboard bundle includes the grayscale test. No hosted changes or physical jobs. Owner verification pending per HARDWARE.md.
+
+## 2026-12-30 · Manual printer tuning
+
+Playwright: 3/3 passed, including saving Text mode at depth 6 and transmitting a comparison strip over simulated GATT.
+
+Owner confirmed printing but reported pale text and images. Implemented manual Text/Image profiles, software depth 1–7, bold, contrast, sharpening, and short depth comparison. Fixed normal energy for both profiles; longer pauses for dense bursts and latched overheat disconnect with a minimum one-minute cooldown. No hosted write or physical test print performed. Build, standalone types, lint and 14 Vitest checks passed. Existing hosted preferences returned Image 4/7 and Floyd through the updated local app. Next physical check: see HARDWARE.md.
 ## 2026-12-29 · Local implementation and verification
 
 Implemented the seven send formats, printed preview, server validation, Supabase migration and API, owner dashboard, mailbox lifecycle, calibration and SC03h transfer. Public dev server verified on localhost:3000. No remote deployment.
@@ -11,4 +53,6 @@ Final combined Playwright rerun: 3/3 passed in 1.2 minutes. Reviewed the blind m
 
 ## Next work
 
-Use DEPLOYMENT.md with an isolated Supabase project and run real owner authentication, RLS, Storage, competing database sessions and HTTPS tests. Then run HARDWARE.md on the actual Spenco. Keep external validation open until observed; no Docker, CLI or project credentials have been supplied. Re-run TESTING.md after changes.
+Hosted project `xxasltpojewuppdyerga` linked with CLI 3.8. With approval, applied 001_mail.sql after dry run and pushed only auth.enable_signup=false. Verified four RLS-enabled tables, no anon or authenticated SELECT, server RPC grant and no anonymous RPC access. Never inspect `.env.local`.
+
+With approval, dry-ran and applied 20261229181719_create_home_mailbox.sql for the verified owner. One empty home mailbox, no outstanding migrations. All seven `npm run check:supabase` checks passed. Running app returned 200 for prefs (accepting) and 401 for anonymous stats. Next: owner sign-in and live submission. Further hosted changes and live submissions require approval. Real media roundtrip, concurrent sessions, HTTPS deployment and physical calibration remain pending.

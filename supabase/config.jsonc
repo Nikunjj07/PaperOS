@@ -1,0 +1,20 @@
+{
+  "project_id": "paperos",
+  "auth": {
+    "enabled": true,
+    "enable_signup": false,
+    "email": {
+      "enabled": true
+    }
+  },
+  "storage": {
+    "enabled": true,
+    "buckets": {
+      "paperos": {
+        "public": false,
+        "file_size_limit": "1500000",
+        "allowed_mime_types": ["image/png"]
+      }
+    }
+  }
+}

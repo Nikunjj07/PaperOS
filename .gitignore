@@ -6,3 +6,5 @@ node_modules
 test-results
 playwright-report
 next-env.d.ts
+supabase/.temp/
+supabase/.branches/

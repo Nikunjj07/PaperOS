@@ -8,4 +8,12 @@
 - [x] P6 Wire shared dashboard, diagnostics and preferences
 - [x] P7 Review small/large screens and error states
 - [x] P8 Run build, lint, types, units, integration and browser suite; record deployment steps
+- [x] Implement opt-in grayscale, verify compression and require strip confirmation before printing letters
+- [x] Apply Android-derived SC03h grayscale levels 1–7 and verify all seven AF frames
+- [x] Reinforce native grayscale text and test a combined quality check with solid control marks
+- [x] Add isolated hardware text comparison with identical 1-bit pixels and an optional crisp letter face
+- [x] Owner inspected both notes; keep image command for letters and hardware text diagnostic-only
+- [x] Add selectable bitmap type, whole-dot layout and a two-dot stroke minimum for supported letters
+- [ ] Owner: inspect the Thermal sample on paper
+- [ ] Owner: check one depth-4 strip on the updated profile, then image and QR if successful
 - [ ] External: verify deployed services and physical checklist before real mail

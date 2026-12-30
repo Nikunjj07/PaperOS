@@ -2,7 +2,9 @@ import type { NextConfig } from "next";
 const config: NextConfig = {
   devIndicators: false,
   serverExternalPackages: ["@napi-rs/canvas", "sharp"],
-  outputFileTracingIncludes: { "/api/*": ["./public/fonts/*.ttf"] },
+  outputFileTracingIncludes: {
+    "/api/*": ["./public/fonts/*.ttf", "./public/fonts/*.woff2"],
+  },
   async headers() {
     return [
       {

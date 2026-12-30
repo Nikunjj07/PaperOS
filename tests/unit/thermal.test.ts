@@ -1,6 +1,7 @@
 import { expect, it } from "vitest";
 import { createCanvas } from "@napi-rs/canvas";
 import jsQR from "jsqr";
+import { comparison, noteSample } from "../../src/lib/calibration";
 import {
   render,
   pack,
@@ -23,6 +24,7 @@ import {
   submission,
   musicURL,
   defaults,
+  preferences,
   fresh,
 } from "../../src/lib/letters";
 it("encodes NuPrint status, checksum, feed and black LSB pixels", () => {
@@ -37,10 +39,78 @@ it("encodes NuPrint status, checksum, feed and black LSB pixels", () => {
   expect([b.bytes[0], b.bytes[1], b.bytes[47], b.bytes[48]]).toEqual([
     129, 1, 128, 2,
   ]);
-  const bytes = job(b, "normal");
+  const bytes = job(b);
+  expect(bytes.slice(9, 19)).toEqual(frame(0xaf, [0x88, 0x13]));
   expect([...bytes.slice(37, 43)]).toEqual([81, 120, 162, 0, 48, 0]);
   expect(bytes.length).toBe(37 + 112 + 29);
-  expect(() => job({ ...b, height: 1 }, "light")).toThrow();
+  expect(() => job({ ...b, height: 1 })).toThrow();
+});
+it("changes only the BE command and its checksum for the hardware note trial", () => {
+  const bitmap = noteSample(createCanvas(1, 1) as unknown as HTMLCanvasElement);
+  const text = job(bitmap, "text");
+  const image = job(bitmap);
+  expect(text.slice(9, 19)).toEqual(frame(0xaf, [0x88, 0x13]));
+  expect([...text.slice(19, 28)]).toEqual([81, 120, 190, 0, 1, 0, 1, 7, 255]);
+  expect(image.slice(19, 28)).toEqual(frame(0xbe, [0]));
+  expect(text.slice(28, 37)).toEqual(frame(0xbd, [10]));
+  expect(text.every((b, i) => b === image[i] || i === 25 || i === 26)).toBe(
+    true,
+  );
+  expect(() =>
+    job({ ...bitmap, height: 121, bytes: new Uint8Array(121 * 48) }, "text"),
+  ).toThrow(/short note/);
+});
+it("keeps all seven depth samples on one normal-energy job", () => {
+  const canvas = () => createCanvas(1, 1) as unknown as HTMLCanvasElement;
+  const bitmap = comparison(canvas(), canvas(), defaults);
+  expect(bitmap.height).toBe(338);
+  expect(job(bitmap).slice(9, 19)).toEqual(frame(0xaf, [0x88, 0x13]));
+  expect(preferences.parse({ ...defaults, density: "dark" })).toEqual(defaults);
+  for (const opts of [
+    { depth: 8 },
+    { depth: 0 },
+    { printType: "auto" },
+    { contrast: 999 },
+    { sharpness: -1 },
+  ]) {
+    expect(preferences.safeParse({ ...defaults, ...opts }).success).toBe(false);
+  }
+});
+it("darkens midtones and strengthens lettering while leaving QR pixels intact", () => {
+  const levels = Array.from({ length: 7 }, (_, i) => {
+    const a = new Uint8ClampedArray(128 * 64 * 4).fill(145);
+    for (let i = 3; i < a.length; i += 4) a[i] = 255;
+    mono(a, 128, "floyd", { ...defaults, depth: i + 1 });
+    return a.filter((x) => x === 0).length;
+  });
+  expect(levels.every((n, i) => !i || n > levels[i - 1])).toBe(true);
+  const make = (bold: boolean, qr: boolean) =>
+    render(
+      createCanvas(1, 1) as unknown as HTMLCanvasElement,
+      {
+        version: 1,
+        border: false,
+        elements: [
+          qr
+            ? { kind: "qr", url: "https://example.org" }
+            : { kind: "text", value: "Letter" },
+        ],
+      },
+      {
+        ...defaults,
+        depth: bold ? 7 : 1,
+        printType: bold ? "text" : "image",
+        bold,
+        sharpness: 100,
+      },
+    );
+  expect(make(true, true).bytes).toEqual(make(false, true).bytes);
+  const dots = (bold: boolean) =>
+    Array.from(make(bold, false).bytes).reduce(
+      (count, b) => count + b.toString(2).replaceAll("0", "").length,
+      0,
+    );
+  expect(dots(true)).toBeGreaterThan(dots(false));
 });
 it("checks model, fragmented status, corrupt frames and timeout", async () => {
   expect(
