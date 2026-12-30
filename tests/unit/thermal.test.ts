@@ -43,7 +43,9 @@ it("encodes NuPrint status, checksum, feed and black LSB pixels", () => {
   const bytes = job(b);
   expect(bytes.slice(9, 19)).toEqual(frame(0xaf, [0x88, 0x13]));
   expect([...bytes.slice(37, 43)]).toEqual([81, 120, 162, 0, 48, 0]);
-  expect(bytes.length).toBe(37 + 112 + 29);
+  expect(bytes.length).toBe(37 + 112 + 39);
+  for (let i = 1; i <= 3; i++)
+    expect(bytes.slice(-10 * i).slice(0, 10)).toEqual(frame(0xa1, [48, 0]));
   expect(() => job({ ...b, height: 1 })).toThrow();
 });
 it("changes only the BE command and its checksum for the hardware note trial", () => {

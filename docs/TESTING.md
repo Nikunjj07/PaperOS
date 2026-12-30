@@ -1,5 +1,9 @@
 # Verification
 
+Pocket Planetarium: regenerate the digital proof with `npx tsx@4.21.0 scripts/planetarium-proof.ts docs/planetarium-light-dark-illustrated.png`. The four samples show both Star Map themes, Moon Memory and Solar System Snapshot with names for 2024-02-14 21:42 UTC+05:30 in Jaipur. Paper edges are simulated. Tests cover lunar phases, latitude, equivalent instants, dark raster coverage at three margins, appearance validation, optional planet labels and mobile review. Check physical clarity and print-head temperature separately.
+
+Browser fixtures decode the mailbox QR, load sender and archive downloads as PNG and PDF, verify paper dimensions, and test the favourite filter. The hosted verification script below accepts an optional quoted sky template after `--live`, and checks saved stationery plus favourite add/filter/remove.
+
 Location Souvenirs: unit tests exercise template limits, coordinate validation and independent photo/map round trips with isolated storage. Browser fixtures use a synthetic vector tile and search result. For a live data check, search Jaipur or enter `26.9124, 75.7873`, name the place, switch templates, and review without sending. Search and tile availability depend on external services.
 
 With explicit live authorization and hosted credentials in `.env.local`, run `npx tsx@4.21.0 --env-file=.env.local scripts/verify-music.ts --live`. This runs local server code against a disposable hosted mailbox. It exercises a synthetic database confirmation without connecting to a device and removes the fixture in `finally`. It does not verify a deployed UI or physical delivery.

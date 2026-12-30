@@ -1,4 +1,8 @@
 # Acceptance plan
+- [x] Add selectable light and dark star charts, miniature planets and illustrated lunar terrain; regenerate the thermal proof.
+- [x] Add Star Map, Moon Memory and Solar System Snapshot with a digital paper proof.
+- [x] Verify Pocket Planetarium on hosted Supabase and add stationery, QR sharing, favourites, downloads and extra feed.
+- [ ] Check sky print clarity, temperature and tear-off spacing on paper.
 - [x] Implement only Classic Souvenir, Map Poster and Memory Postcard with private map snapshots.
 - [ ] Verify Location Souvenirs on hosted Supabase and physical paper.
 - [x] Add a dedicated Music Memories composer and printable receipt while retaining Music letters.

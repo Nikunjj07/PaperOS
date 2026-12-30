@@ -6,6 +6,8 @@ import {
   tuning,
   type Printable,
   type Element,
+  stationeryStyles,
+  borderStyles,
 } from "./render";
 export const formats = [
   "Letter",
@@ -15,7 +17,12 @@ export const formats = [
   "Music",
   "Surprise",
 ] as const;
-const storedFormats = [...formats, "Souvenir"] as const;
+const storedFormats = [...formats, "Souvenir", "Planetarium"] as const;
+export const skyTemplates = [
+  "Star Map",
+  "Moon Memory",
+  "Solar System Snapshot",
+] as const;
 export type Format = (typeof storedFormats)[number];
 export const templates = [
   "Classic Souvenir",
@@ -115,7 +122,47 @@ const media = z
     "Add an image or drawing.",
   );
 const caption = field(limits.caption);
+const appearance = z.strictObject({
+  dark: z.boolean(),
+  lines: z.boolean(),
+  names: z.boolean(),
+  grid: z.boolean(),
+  compass: z.boolean(),
+  planets: z.boolean(),
+  stars: z.boolean(),
+  density: z.int().min(1).max(3),
+  planetNames: z.boolean(),
+});
+export type Appearance = z.infer<typeof appearance>;
+export const skyDefaults: Appearance = {
+  dark: false,
+  lines: true,
+  names: true,
+  grid: true,
+  compass: true,
+  planets: false,
+  stars: false,
+  density: 2,
+  planetNames: false,
+};
 const block = z.discriminatedUnion("kind", [
+  z.strictObject({
+    kind: z.literal("Planetarium"),
+    template: z.enum(skyTemplates),
+    appearance: appearance.optional(),
+    day: z.iso
+      .date("Choose a date.")
+      .refine(
+        (day) => day >= "1900-01-01" && day <= "2100-12-31",
+        "Choose a year from 1900 to 2100.",
+      ),
+    clock: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, "Choose a time."),
+    offset: z.int().min(-720).max(840).multipleOf(15),
+    location: field(limits.location),
+    lat: z.number().min(-90).max(90),
+    lon: z.number().min(-180).max(180),
+    text: field(limits.message),
+  }),
   z.strictObject({
     kind: z.literal("Souvenir"),
     template: z.enum(templates),
@@ -174,6 +221,18 @@ const block = z.discriminatedUnion("kind", [
 export type Block = z.infer<typeof block>;
 export function fresh(kind: Block["kind"]): Block {
   switch (kind) {
+    case "Planetarium":
+      return {
+        kind,
+        template: "Star Map",
+        day: "",
+        clock: "21:00",
+        offset: 0,
+        location: "",
+        lat: 0,
+        lon: 0,
+        text: "",
+      };
     case "Souvenir":
       return {
         kind,
@@ -243,6 +302,9 @@ export const submission = z
     signature: field(limits.signature),
     occasion: field(limits.occasion),
     border: z.boolean(),
+    stationery: z.enum(stationeryStyles).optional(),
+    borderStyle: z.enum(borderStyles).optional(),
+    heading: field(40).optional(),
     scheduled: z.iso.datetime().nullable(),
     blocks: z.array(block).min(1).max(limits.blocks),
   })
@@ -251,6 +313,13 @@ export const submission = z
     if (v.scheduled && Date.parse(v.scheduled) <= Date.now())
       fail("Choose a future delivery time.");
     for (const b of v.blocks) {
+      if (b.kind === "Planetarium") {
+        if (v.format !== "Planetarium") fail("Send sky prints separately.");
+        if (b.template === "Star Map" && !b.location.trim())
+          fail("Choose a place and name it for your star map.");
+        if (b.template !== "Star Map" && (b.lat || b.lon || b.location))
+          fail("Only star maps use a location.");
+      }
       if (b.kind !== "Souvenir") continue;
       if (v.format !== "Souvenir") fail("Send souvenirs separately.");
       if (b.template === "Memory Postcard" && !b.photo)
@@ -309,8 +378,14 @@ export async function printable(
   ) => {
     if (value) elements.push({ kind: "text", value, align, size });
   };
+  if (letter.heading) text(letter.heading, "center", 28);
   text(letter.occasion, "center", 30);
   for (const b of letter.blocks) {
+    if (b.kind === "Planetarium") {
+      const { skyElements } = await import("./planetarium");
+      elements.push(...skyElements(b));
+      continue;
+    }
     if (b.kind === "Souvenir") {
       const poster = b.template === "Map Poster",
         postcard = b.template === "Memory Postcard";
@@ -417,7 +492,13 @@ export async function printable(
       align: "right",
     });
   text(letter.sender, "right", 22);
-  return { version: 1, border: letter.border, elements };
+  return {
+    version: 1,
+    border: letter.border,
+    elements,
+    stationery: letter.stationery,
+    borderStyle: letter.borderStyle,
+  };
 }
 export async function browserRender(
   letter: Letter,

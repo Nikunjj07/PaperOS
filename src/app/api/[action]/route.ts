@@ -105,6 +105,7 @@ export async function POST(
         "save",
         "stats",
         "archive",
+        "favourite",
         "view",
         "claim",
         "retry",
@@ -118,12 +119,17 @@ export async function POST(
       name === "save"
         ? preferences
         : name === "archive"
-          ? z.strictObject({ offset: z.int().nonnegative().max(1000000) })
-          : name === "view"
-            ? z.strictObject({ id: z.uuid() })
-            : name === "claim" || name === "stats"
-              ? z.strictObject({})
-              : z.strictObject({ token: z.uuid() })
+          ? z.strictObject({
+              offset: z.int().nonnegative().max(1000000),
+              favourites: z.boolean().optional(),
+            })
+          : name === "favourite"
+            ? z.strictObject({ id: z.uuid(), favourite: z.boolean() })
+            : name === "view"
+              ? z.strictObject({ id: z.uuid() })
+              : name === "claim" || name === "stats"
+                ? z.strictObject({})
+                : z.strictObject({ token: z.uuid() })
     ).parse(body);
     const data = await db.op(name, args);
     if (name === "stats")

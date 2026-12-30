@@ -2,7 +2,8 @@ import QR from "qrcode";
 import { thermalFont } from "./thermal-font";
 export const width = 384,
   dots = 8,
-  feed = 12;
+  feedSteps = 3,
+  feed = (feedSteps * 48) / dots;
 export const fonts = {
   Classic: "Lora",
   Handwritten: "Caveat",
@@ -47,12 +48,66 @@ export function nativeGray(config: Tuning) {
 }
 type DrawImage = { width: number; height: number };
 export type Element =
+  | { kind: "illustration"; draw: (ctx: CanvasRenderingContext2D) => void }
   | { kind: "text"; value: string; face?: Face; align?: Align; size?: number }
   | { kind: "image"; source: DrawImage; ink?: boolean }
   | { kind: "qr"; url: string }
   | { kind: "stamp"; date: string }
   | { kind: "rule" | "measure" };
-export type Printable = { version: 1; border: boolean; elements: Element[] };
+export const stationeryStyles = [
+  "Plain",
+  "Airmail",
+  "Botanical",
+  "Starlight",
+] as const;
+export const borderStyles = ["Dashed", "Dotted", "Double"] as const;
+export type Printable = {
+  version: 1;
+  border: boolean;
+  elements: Element[];
+  stationery?: (typeof stationeryStyles)[number];
+  borderStyle?: (typeof borderStyles)[number];
+};
+
+function trim(
+  ctx: CanvasRenderingContext2D,
+  style: Printable["stationery"],
+  y: number,
+) {
+  ctx.save();
+  ctx.translate(width / 2, y);
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  for (let x = -144; x <= 144; x += 24) {
+    if (style === "Airmail") {
+      for (let j = -6; j <= 6; j += 6) {
+        ctx.moveTo(x + j - 3, 6);
+        ctx.lineTo(x + j + 3, -6);
+      }
+    } else if (style === "Botanical") {
+      ctx.moveTo(x - 12, 0);
+      ctx.lineTo(x + 12, 0);
+      for (const side of [-1, 1]) {
+        ctx.moveTo(x - 6, 0);
+        ctx.quadraticCurveTo(x, side * 8, x + 6, side * 8);
+        ctx.quadraticCurveTo(x + 2, 0, x - 6, 0);
+      }
+    } else {
+      const r = x % 48 === 0 ? 8 : 4;
+      ctx.moveTo(x - r, 0);
+      ctx.lineTo(x - 2, -2);
+      ctx.lineTo(x, -r);
+      ctx.lineTo(x + 2, -2);
+      ctx.lineTo(x + r, 0);
+      ctx.lineTo(x + 2, 2);
+      ctx.lineTo(x, r);
+      ctx.lineTo(x - 2, 2);
+      ctx.closePath();
+    }
+  }
+  ctx.stroke();
+  ctx.restore();
+}
 export const units = (s: string) =>
   Array.from(
     new Intl.Segmenter(undefined, { granularity: "grapheme" }).segment(s),
@@ -196,7 +251,8 @@ export function render(
   const ctx = canvas.getContext("2d", { willReadFrequently: true })!;
   const p = config.padding,
     w = width - 2 * p;
-  let y = p;
+  const decorated = doc.stationery && doc.stationery !== "Plain";
+  let y = p + (decorated ? 28 : 0);
   const draws: (() => void)[] = [];
   const gray = nativeGray(config);
   const softwareOffset = gray ? 0 : config.depth - 4;
@@ -204,6 +260,19 @@ export function render(
   for (const e of doc.elements) {
     const top = y;
     switch (e.kind) {
+      case "illustration":
+        draws.push(() => {
+          ctx.save();
+          ctx.translate(p, top);
+          ctx.scale(w / 360, w / 360);
+          ctx.beginPath();
+          ctx.rect(0, 0, 360, 360);
+          ctx.clip();
+          e.draw(ctx);
+          ctx.restore();
+        });
+        y += w;
+        break;
       case "text": {
         const size = e.size ?? (e.face === "Handwritten" ? 28 : 24);
         const face = e.face ?? "Classic";
@@ -353,7 +422,7 @@ export function render(
     }
     y += 8;
   }
-  const height = y + p - 8;
+  const height = y + p - 8 + (decorated ? 28 : 0);
   if (!Number.isFinite(height) || height > config.maxHeight)
     throw Error(
       `Needs ${Math.ceil(lengthMM(height))} mm. Shorten the letter to fit ${config.maxHeight / dots} mm.`,
@@ -364,9 +433,18 @@ export function render(
   ctx.fillStyle = "#000";
   ctx.lineWidth = 2;
   if (doc.border) {
-    ctx.setLineDash([8, 5]);
-    ctx.strokeRect(4, 4, width - 8, height - 8);
-    ctx.setLineDash([]);
+    if (doc.borderStyle === "Double") {
+      ctx.strokeRect(2, 2, width - 4, height - 4);
+      ctx.strokeRect(6, 6, width - 12, height - 12);
+    } else {
+      ctx.setLineDash(doc.borderStyle === "Dotted" ? [2, 5] : [8, 5]);
+      ctx.strokeRect(4, 4, width - 8, height - 8);
+      ctx.setLineDash([]);
+    }
+  }
+  if (decorated) {
+    trim(ctx, doc.stationery, p + 10);
+    trim(ctx, doc.stationery, height - p - 10);
   }
   draws.forEach((draw) => draw());
   const img = ctx.getImageData(0, 0, width, height);

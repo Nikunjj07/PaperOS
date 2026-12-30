@@ -1,4 +1,5 @@
 import { Photo, Doodle } from "./Media";
+import SkyFields from "./SkyFields";
 import { type Block, limits, templates, coordinates } from "@/lib/letters";
 import { findPlaces, streets, snapshot, type Place } from "@/lib/street-map";
 import { units } from "@/lib/render";
@@ -456,6 +457,8 @@ export default function Editor({
       <Photo change={(image) => change({ ...b, image })} />
     ) : null;
   switch (b.kind) {
+    case "Planetarium":
+      return <SkyFields b={b} change={change} />;
     case "Souvenir":
       return <SouvenirFields b={b} change={change} />;
     case "Text":

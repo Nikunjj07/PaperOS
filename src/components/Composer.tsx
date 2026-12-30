@@ -18,7 +18,8 @@ import {
   type Preferences,
 } from "@/lib/letters";
 import { api } from "@/lib/api";
-import { lengthMM, feed } from "@/lib/render";
+import { lengthMM, feed, stationeryStyles, borderStyles } from "@/lib/render";
+import { Downloads } from "./Downloads";
 function until(value: string) {
   const mins = Math.ceil((Date.parse(value) - Date.now()) / 60000);
   if (!Number.isFinite(mins) || mins <= 0)
@@ -42,14 +43,23 @@ export default function Composer({
     return value;
   });
   const souvenir = initial === "Souvenir";
-  const item = souvenir ? "souvenir" : receipt ? "receipt" : "letter";
-  const title = souvenir
-    ? "Location Souvenirs"
-    : receipt
-      ? "Music Memories"
-      : capsule
-        ? "Time Capsule"
-        : initial;
+  const sky = initial === "Planetarium";
+  const item = sky
+    ? "sky print"
+    : souvenir
+      ? "souvenir"
+      : receipt
+        ? "receipt"
+        : "letter";
+  const title = sky
+    ? "Pocket Planetarium"
+    : souvenir
+      ? "Location Souvenirs"
+      : receipt
+        ? "Music Memories"
+        : capsule
+          ? "Time Capsule"
+          : initial;
   const [ids, identify] = useState(["first"]);
   const [prefs, configure] = useState(defaults);
   const [anonymous, anon] = useState(false),
@@ -162,6 +172,9 @@ export default function Composer({
           All formats
         </Link>
         <h1>{review ? `Review your ${item}` : title}</h1>
+        {sky && !review && (
+          <p>Choose a moment and see what the sky looked like on paper.</p>
+        )}
         {souvenir && !review && (
           <p>Choose a place and turn its streets into a keepsake on paper.</p>
         )}
@@ -283,6 +296,29 @@ export default function Composer({
                   </div>
                 </>
               )}
+              <hr />
+              <h3>Stationery</h3>
+              <label>
+                Paper design
+                <select
+                  value={letter.stationery ?? "Plain"}
+                  onChange={(e) =>
+                    update({
+                      stationery: e.target.value as typeof letter.stationery,
+                    })
+                  }
+                >
+                  {stationeryStyles.map((s) => (
+                    <option key={s}>{s}</option>
+                  ))}
+                </select>
+              </label>
+              <Field
+                label="Custom heading (optional)"
+                value={letter.heading ?? ""}
+                limit={40}
+                onChange={(heading) => update({ heading })}
+              />
               {!anonymous && (
                 <Field
                   label="Signature (optional)"
@@ -299,6 +335,24 @@ export default function Composer({
                 />
                 Decorative border
               </label>
+              {letter.border && (
+                <label>
+                  Border style
+                  <select
+                    value={letter.borderStyle ?? "Dashed"}
+                    onChange={(e) =>
+                      update({
+                        borderStyle: e.target
+                          .value as typeof letter.borderStyle,
+                      })
+                    }
+                  >
+                    {borderStyles.map((s) => (
+                      <option key={s}>{s}</option>
+                    ))}
+                  </select>
+                </label>
+              )}
               <hr />
               <h3>Sender & delivery</h3>
               <label className="row">
@@ -366,7 +420,7 @@ export default function Composer({
               <>
                 <h2>Ready to send?</h2>
                 <p>
-                  {souvenir || receipt ? title : letter.format} ·{" "}
+                  {sky || souvenir || receipt ? title : letter.format} ·{" "}
                   {letter.sender.trim() || "Anonymous"}
                 </p>
                 <p>
@@ -426,6 +480,7 @@ export default function Composer({
               </small>
             )}
             <div className="slip" ref={preview} />
+            {review && !!height && <Downloads preview={preview} />}
             <small aria-live="polite">
               {height
                 ? `${lengthMM(height).toFixed(1)} mm + ~${feed} mm feed${prefs.nativeGray && prefs.printType === "image" ? " · 16 shades + ~2 mm lead-in" : ""}`

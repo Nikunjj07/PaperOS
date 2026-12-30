@@ -1,5 +1,29 @@
 import { test, expect, type Page } from "@playwright/test";
-import { createCanvas } from "@napi-rs/canvas";
+import { createCanvas, loadImage } from "@napi-rs/canvas";
+import jsQR from "jsqr";
+import { readFile } from "node:fs/promises";
+import { PDFDocument } from "pdf-lib";
+async function download(page: Page, name: string) {
+  const done = page.waitForEvent("download", { timeout: 10000 });
+  await page.getByRole("button", { name }).click();
+  return readFile(await (await done).path());
+}
+test("senders can decorate and export a local proof", async ({ page }) => {
+  await page.goto("/send/letter");
+  await page.getByLabel("Your message").fill("Fixture");
+  await page.getByLabel("Custom heading").fill("From the garden");
+  await page.getByLabel("Paper design").selectOption("Botanical");
+  await page.getByLabel("Decorative border").check();
+  await page.getByLabel("Border style").selectOption("Double");
+  await page.getByText("Review letter", { exact: true }).click();
+  const png = await loadImage(await download(page, "Download PNG"));
+  expect(png.width).toBe(384);
+  const pdf = await PDFDocument.load(await download(page, "Download PDF"));
+  expect(pdf.getPage(0).getWidth()).toBeCloseTo((56 * 72) / 25.4);
+  expect(pdf.getPage(0).getHeight()).toBeCloseTo(
+    ((png.height / 8 + 8) * 72) / 25.4,
+  );
+});
 test("Spotify track autofill keeps edits, replaces stale metadata and handles failures", async ({
   page,
 }) => {
@@ -128,6 +152,48 @@ test("three souvenir templates share a real vector tile format and preserve the 
     await page.evaluate(() => document.documentElement.scrollWidth),
   ).toBeLessThanOrEqual(360);
 });
+test("Pocket Planetarium previews only the selected three sky prints", async ({
+  page,
+}, info) => {
+  test.setTimeout(30000);
+  await page.setViewportSize({ width: 360, height: 844 });
+  await page.goto("/");
+  await page.getByRole("link", { name: /Pocket Planetarium/ }).click();
+  await expect(
+    page.getByRole("button", { name: "Light", exact: true }),
+  ).toHaveAttribute("aria-pressed", "true");
+  await page.locator("input[type=date]").fill("2024-02-14");
+  await page.locator("input[type=time]").fill("21:42");
+  await page.getByLabel("UTC offset").selectOption("330");
+  await page.getByLabel("Place or coordinates").fill("26.9124, 75.7873");
+  await page.getByText("Find place", { exact: true }).click();
+  await page.getByText(/Use coordinates/).click();
+  await page.getByLabel("Printed place name").fill("Jaipur");
+  await page.getByRole("button", { name: "Dark", exact: true }).click();
+  await page.getByLabel("Bright star names").check();
+  await page.getByLabel("Planets above the horizon").check();
+  await page.getByLabel("Star density").selectOption("3");
+  for (const name of ["Star Map", "Moon Memory", "Solar System Snapshot"]) {
+    await page.getByRole("button", { name, exact: true }).click();
+    if (name === "Solar System Snapshot")
+      await page.getByLabel("Planet names").check();
+    await page.getByText("Review sky print", { exact: true }).click();
+    await expect(page.getByText("Ready to send?")).toBeVisible();
+    expect(
+      await page
+        .locator(".slip canvas")
+        .evaluate((c) => (c as HTMLCanvasElement).height),
+    ).toBeGreaterThan(450);
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth),
+    ).toBeLessThanOrEqual(360);
+    await page.screenshot({
+      path: info.outputPath(name + ".png"),
+      fullPage: true,
+    });
+    await page.getByText("Back to editing").click();
+  }
+});
 test("responsive postal forms", async ({ page }, info) => {
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
@@ -142,6 +208,7 @@ test("responsive postal forms", async ({ page }, info) => {
       "/send/music",
       "/music-memories",
       "/location-souvenirs",
+      "/pocket-planetarium",
       "/send/time-capsule",
       "/send/surprise",
     ]) {
@@ -269,6 +336,18 @@ test("all formats, restricted owner, BLE interruption, retry, physical confirmat
   ).toHaveAttribute("href", "/music-memories");
   await page.getByRole("button", { name: "Mailbox", exact: true }).click();
   await expect(page.getByText("No letters ready to print.")).toBeVisible();
+  await page.getByText("Share mailbox QR").click();
+  const qr = await loadImage(await download(page, "Download QR"));
+  const qrCtx = createCanvas(qr.width, qr.height).getContext("2d");
+  qrCtx.drawImage(qr, 0, 0);
+  expect(
+    jsQR(
+      qrCtx.getImageData(0, 0, qr.width, qr.height).data,
+      qr.width,
+      qr.height,
+    )?.data,
+  ).toBe(new URL("/", page.url()).href);
+  await page.getByText("Hide mailbox QR").click();
   const sender = await context.newPage();
   sender.on("pageerror", (e) => errors.push(e.message));
   const photo = createCanvas(300, 250);
@@ -416,11 +495,27 @@ test("all formats, restricted owner, BLE interruption, retry, physical confirmat
   await page.getByText("Yes, archive it").click();
   await expect(page.getByText("Archived.")).toBeVisible();
   await page.getByText("Archive", { exact: true }).click();
+  await page.getByRole("button", { name: "Add favourite" }).click();
+  await expect(
+    page.getByRole("button", { name: "Remove favourite" }),
+  ).toBeVisible();
+  await page.getByLabel("Favourites only").check();
+  await expect(
+    page.getByRole("button", { name: "Remove favourite" }),
+  ).toBeVisible();
   const view = page.waitForResponse((r) => r.url().endsWith("/api/view"));
   await page.getByText("View ·", { exact: false }).click();
   expect((await (await view).json()).content.blocks[0].text).toBe(
     "secret letter",
   );
+  expect((await loadImage(await download(page, "Download PNG"))).width).toBe(
+    384,
+  );
+  expect(
+    (
+      await PDFDocument.load(await download(page, "Download PDF"))
+    ).getPageCount(),
+  ).toBe(1);
   await page.getByText("Reprint archived letter").click();
   await expect(page.getByText(/Reprint sent/)).toBeVisible({ timeout: 12000 });
   await page.getByText("Mailbox", { exact: true }).click();

@@ -3,7 +3,7 @@ Production: https://letters.nikunjkabra.me (Vercel project `paperos`, Next.js, N
 
 Six variables are Vercel Production secrets. The Vercel CLI can deploy explicitly; no Git auto-deploy was enabled. The first CLI deployment went directly to production. Keep production secrets out of preview builds and source uploads.
 
-The linked PaperOS project already has migration 001 and signup disabled. Skip schema installation there. Run `npm run check:supabase` for read-only checks using the local environment. It reports pending until the owner UUID and `home` mailbox are configured. The manual SQL below is for a fresh installation only.
+The linked PaperOS project already has migration 001, the home mailbox and `20261231020000_archive_favourites.sql` applied with signup disabled. Skip schema installation there. For another database apply the favourites migration after 001 and before deploying the app, so `archive_op` is available. Run `npm run check:supabase` for read-only checks using the local environment. It reports pending until the owner UUID and `home` mailbox are configured. The manual SQL below is for a fresh installation only.
 
 1. Install Node.js 24 and pnpm 10.34.10 (`npm install -g pnpm@10.34.10` or prefix commands with `npx -y pnpm@10.34.10`). Run `pnpm install --frozen-lockfile` in this folder.
 2. Create an isolated Supabase project. In Authentication disable new user signups. Add and confirm one email/password user manually; copy its UUID. Do not share passwords or secret keys in chat.

@@ -4,8 +4,9 @@ import { isDeepStrictEqual } from "node:util";
 import sharp from "sharp";
 import { backend, Problem } from "../src/lib/server";
 import { send, hydrate } from "../src/lib/media";
-import { draft, fresh } from "../src/lib/letters";
+import { draft, fresh, skyDefaults, skyTemplates } from "../src/lib/letters";
 
+let stage = "configuration";
 async function verify() {
   const env = process.env;
   if (
@@ -24,6 +25,7 @@ async function verify() {
     auth: { persistSession: false, autoRefreshToken: false },
   });
   const check = (ok: unknown, name: string) => {
+    stage = name;
     if (!ok) throw Error(name);
     console.log("PASS:", name);
   };
@@ -56,12 +58,31 @@ async function verify() {
     receipt,
     image: "data:image/png;base64," + png.toString("base64"),
   };
+  const template = skyTemplates.find((t) => t === process.argv[3]);
+  if (process.argv[3] && !template) throw Error("Unknown template");
+  const star = template === "Star Map";
+  const sky = {
+    ...fresh("Planetarium"),
+    template,
+    day: "2024-02-14",
+    clock: "21:42",
+    offset: 330,
+    lat: star ? 26.9124 : 0,
+    lon: star ? 75.7873 : 0,
+    location: star ? "Jaipur" : "",
+    text: "Fixture",
+    appearance: { ...skyDefaults, dark: star, planetNames: true },
+  };
   const body = {
     key,
     letter: {
-      ...draft("Music"),
+      ...draft(template ? "Planetarium" : "Music"),
+      stationery: "Starlight",
+      border: true,
+      borderStyle: "Dotted",
+      heading: "Fixture",
       scheduled: new Date(Date.now() + 86400000).toISOString(),
-      blocks: [track],
+      blocks: [template ? sky : track],
     },
   };
   const fingerprint = createHash("sha256")
@@ -89,14 +110,16 @@ async function verify() {
     await send(isolated, body, key);
     const stats = await db.op("stats");
     check(
-      stats.scheduled === 1 && stats.available === 0 && paths.size === 1,
-      "Scheduled receipt and duplicate handling",
+      stats.scheduled === 1 &&
+        stats.available === 0 &&
+        paths.size === (template ? 0 : 1),
+      "Scheduling and duplicate handling",
     );
     const denied = (code: number) => (e: unknown) =>
       e instanceof Problem && e.status === code;
     check(
       (await db.op("claim").catch(denied(404))) === true,
-      "Future receipt excluded",
+      "Future submission excluded",
     );
     const due = await client
       .from("letters")
@@ -116,7 +139,15 @@ async function verify() {
     if (!winner) throw Error();
     const verifyContent = async (data: Record<string, unknown>) => {
       const { content } = await hydrate(db, data);
+      if (
+        content.stationery !== "Starlight" ||
+        !content.border ||
+        content.borderStyle !== "Dotted" ||
+        content.heading !== "Fixture"
+      )
+        return false;
       const block = content.blocks[0];
+      if (template) return isDeepStrictEqual(block, sky);
       if (block.kind !== "Music") return false;
       const pixels = await sharp(
         Buffer.from(block.image.split(",")[1], "base64"),
@@ -130,17 +161,21 @@ async function verify() {
     };
     check(
       await verifyContent(winner),
-      "Claimed receipt fields and private cover pixels",
+      template
+        ? `Claimed ${template} fields and appearance`
+        : "Claimed receipt fields and private cover pixels",
     );
-    const [path] = paths;
-    const publicRead = await fetch(
-      db.storage.getPublicUrl(path).data.publicUrl,
-      { redirect: "error" },
-    );
-    check(
-      [400, 401, 403, 404].includes(publicRead.status),
-      "Public artwork access denied",
-    );
+    if (!template) {
+      const [path] = paths;
+      const publicRead = await fetch(
+        db.storage.getPublicUrl(path).data.publicUrl,
+        { redirect: "error" },
+      );
+      check(
+        [400, 401, 403, 404].includes(publicRead.status),
+        "Public artwork access denied",
+      );
+    }
     const token = winner.token;
     await db.op("start", { token });
     const before = await db.op("archive", { offset: 0 });
@@ -151,7 +186,9 @@ async function verify() {
       "No automatic confirmation",
     );
     // Exercise only the disposable fixture's database state machine. No device I/O.
+    stage = "fixture confirmation";
     await db.op("confirm", { token });
+    stage = "archive retrieval";
     const { items } = await db.op("archive", { offset: 0 });
     check(
       Array.isArray(items) &&
@@ -160,8 +197,25 @@ async function verify() {
         (await verifyContent(await db.op("view", { id: due.data?.id }))),
       "Synthetic confirmation and archive round trip",
     );
+    const entry = { id: due.data?.id };
+    const stars = async () => {
+      const { items } = await db.op("archive", { offset: 0, favourites: true });
+      if (!Array.isArray(items)) throw Error();
+      return items;
+    };
+    await db.op("favourite", { ...entry, favourite: true });
+    const flagged = await stars();
+    check(
+      flagged.length === 1 &&
+        flagged[0].id === entry.id &&
+        flagged[0].favourite,
+      "Favourite saved and filtered",
+    );
+    await db.op("favourite", { ...entry, favourite: false });
+    check((await stars()).length === 0, "Favourite removed");
   } finally {
-    const removed = paths.size ? await db.storage.remove([...paths]) : null;
+    let removed = paths.size ? await db.storage.remove([...paths]) : null;
+    if (removed?.error) removed = await db.storage.remove([...paths]);
     const staging = paths.size
       ? await client
           .from("staging")
@@ -185,6 +239,7 @@ async function verify() {
       .eq("owner_id", owner)
       .select("id")
       .single();
+    const priorStage = stage;
     check(
       !removed?.error &&
         (!paths.size || removed?.data?.length === paths.size) &&
@@ -192,13 +247,15 @@ async function verify() {
         !intake.error &&
         !rows.error &&
         gone.data?.id === id,
-      "Fixture mailbox, receipt, PNG and intake cleanup",
+      "Fixture mailbox, content and intake cleanup",
     );
+    stage = priorStage;
   }
 }
 verify().catch((e) => {
   console.error(
     "Verification failed",
+    stage,
     e instanceof Problem ? e.status : "See last completed check",
   );
   process.exitCode = 1;

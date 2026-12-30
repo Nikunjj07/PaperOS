@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ArrowUpRight, Heart, Disc3, MapPinned } from "lucide-react";
+import { ArrowUpRight, Heart, Disc3, MapPinned, Orbit } from "lucide-react";
 import { Header } from "@/components/Header";
 import { Art, Postmarks } from "@/components/Art";
 const cards = [
@@ -64,6 +64,20 @@ export default function Home() {
           <div className="flex-1">
             <h2>Location Souvenirs</h2>
             <p>Send a street map, a miniature poster or a photo postcard.</p>
+          </div>
+          <ArrowUpRight className="shrink-0" />
+        </Link>
+        <Link
+          href="/pocket-planetarium"
+          className="panel flex items-center gap-4 mt-4"
+        >
+          <Orbit size={44} className="shrink-0 text-[var(--red)]" />
+          <div className="flex-1">
+            <h2>Pocket Planetarium</h2>
+            <p>
+              Keep a star map, a Moon phase or the planets from a special
+              moment.
+            </p>
           </div>
           <ArrowUpRight className="shrink-0" />
         </Link>

@@ -1,5 +1,15 @@
 # Progress
 
+## Mailbox and stationery
+
+Added a downloadable public mailbox QR, owner-only archive favourites and filtering, local PNG and 56 mm PDF exports in review and archive, custom headings, three decorative trims and three border choices. Added a third 48-dot feed step (~6 mm more). Build, typecheck, lint, audit, 36 unit tests and seven browser scenarios passed. Applied the archive migration to hosted PaperOS; confirmed anonymous RPC denial and favourite add/filter/remove with an isolated Star Map. Hardware measurements remain pending.
+
+## Pocket Planetarium
+
+Revised proof includes light and dark charts, illustrated planets and lunar terrain. With default padding, the sample charts use about 9% and 27% black dots respectively across the illustration rows. No change to device settings. The production build, all 36 unit tests, all six browser scenarios, lint and type checking passed.
+
+All three sky prints passed hosted Supabase checks with disposable records, including exclusive claims, simulated confirmation, archive retrieval and cleanup. Physical output remains unverified.
+
 ## Location Souvenirs
 
 Map credits appear beside the public thermal preview during composition and review. All three private souvenir print layouts omit the credit lines. Include attribution when sharing maps publicly.

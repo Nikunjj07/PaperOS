@@ -1,5 +1,11 @@
 # Decisions — 2026-12-29
 
+## Pocket Planetarium
+
+Star Map defaults to Light. Dark uses alternating device pixels inside the sky circle with white stars and linework. Optional curved constellation labels and bright star names are limited to avoid crowding. Rings identify planets geometrically above the horizon, regardless of daylight. Sky print appearance is saved with the block. Moon surface markings are procedural illustrations of approximate maria and craters. Solar System Snapshot uses miniature planets with optional names where space permits. None of these options change printer depth, mode, or timing.
+
+The version-1 envelope stores only validated inputs. The shared renderer draws the sky locally using Astronomy Engine and a bundled subset of d3-celestial (see `public/sky-catalog-license.txt`). Star Map uses a north-up horizon projection, bright stars through magnitude 4.25 and selected constellation lines; it ignores atmospheric visibility and daylight. Only a selected Star Map stores place data. The sender sets the UTC offset, including any daylight saving. The Moon uses geocentric illumination and distance, a north-up schematic and decorative craters. Solar orbits have equally spaced radii and calculated heliocentric ecliptic longitudes. No new environment variables or database migrations.
+
 ## Location Souvenirs
 
 Explicit place searches go from the browser to Photon. Decimal coordinate input skips Photon. The browser fetches public OpenFreeMap vector tiles for the selected area, draws roads and a centre marker, and crops one snapshot to the template. The mailbox stores coordinates rounded to four decimals, editable place name, selected content and private PNGs. The server normalizes both map and photo. Reprints never query a map provider. The map uses the ink rendering path while photos respect the owner's manual configuration. No API keys, migration or extra bucket required. Areas without visible roads require another selection.

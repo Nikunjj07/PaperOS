@@ -16,6 +16,7 @@ create schema auth;create schema storage;create table auth.users(id uuid primary
 create table storage.buckets(id text,name text,public boolean,file_size_limit int,allowed_mime_types text[]);
 insert into auth.users values('${uid}');` +
     readFileSync("supabase/migrations/001_mail.sql", "utf8") +
+    readFileSync("supabase/migrations/20261231020000_archive_favourites.sql", "utf8") +
     `
 insert into mailboxes(slug,owner_id) values('home','${uid}');`,
 );
@@ -52,9 +53,10 @@ createServer(async (req, res) => {
       req.headers.authorization === "Bearer fixture-access"
     )
       return reply(user);
-    if (path === "/rest/v1/rpc/mail_op") {
+    if (path === "/rest/v1/rpc/mail_op" || path === "/rest/v1/rpc/archive_op") {
       const { box, owner_uid, action, args } = JSON.parse(data);
-      const r = await db.query("select mail_op($1,$2,$3,$4) result", [
+      const rpc = path.endsWith("/archive_op") ? "archive_op" : "mail_op";
+      const r = await db.query(`select ${rpc}($1,$2,$3,$4) result`, [
         box,
         owner_uid,
         action,

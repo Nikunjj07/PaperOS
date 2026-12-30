@@ -1,4 +1,5 @@
 import type { Bitmap, GrayBitmap } from "./render";
+import { feedSteps } from "./render";
 import { grayBlocks, grayEnergy, graySample } from "./gray";
 
 export interface PrinterDriver {
@@ -62,7 +63,8 @@ export function job(
   ];
   for (let i = 0; i < bytes.length; i += 48)
     packets.push(frame(0xa2, bytes.subarray(i, i + 48)));
-  packets.push(frame(0xbd, [25]), frame(0xa1, [48, 0]), frame(0xa1, [48, 0]));
+  packets.push(frame(0xbd, [25]));
+  for (let i = 0; i < feedSteps; i++) packets.push(frame(0xa1, [48, 0]));
   return Uint8Array.from(packets.flatMap((p) => Array.from(p)));
 }
 export function grayJob(bitmap: GrayBitmap) {
@@ -78,8 +80,10 @@ export function grayJob(bitmap: GrayBitmap) {
         : frame(0xcf, payload),
       pause,
     })),
-    { data: frame(0xa1, [48, 0]), pause: 30 },
-    { data: frame(0xa1, [48, 0]), pause: 30 },
+    ...Array.from({ length: feedSteps }, () => ({
+      data: frame(0xa1, [48, 0]),
+      pause: 30,
+    })),
   ];
 }
 

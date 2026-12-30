@@ -1,11 +1,19 @@
 "use client";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Bluetooth, Printer, Mail, Disc3, MapPinned } from "lucide-react";
+import {
+  Bluetooth,
+  Printer,
+  Mail,
+  Disc3,
+  MapPinned,
+  Orbit,
+} from "lucide-react";
 import Link from "next/link";
 import { Brand } from "./Header";
 import { Settings } from "./Settings";
 import { Archive } from "./Archive";
+import { MailboxQR } from "./MailboxQR";
 import { api } from "@/lib/api";
 import {
   browserRender,
@@ -16,7 +24,7 @@ import {
 import { compatibility, SC03h } from "@/lib/printer";
 import { grayEnergy } from "@/lib/gray";
 import { browserNoteSample, calibration, tests } from "@/lib/calibration";
-import { nativeGray, type Bitmap } from "@/lib/render";
+import { nativeGray, feed, type Bitmap } from "@/lib/render";
 type Stats = {
   available: number;
   printed: number;
@@ -27,7 +35,6 @@ type Stats = {
   token: string | null;
 };
 const upcoming = [
-  "Pocket Planetarium",
   "The Visitor Archive",
   "The Infinite Rabbit Hole",
   "The Case File",
@@ -247,6 +254,11 @@ export default function Dashboard() {
                   <h3>Location Souvenirs</h3>
                   <small>Create a souvenir →</small>
                 </Link>
+                <Link className="panel appLink" href="/pocket-planetarium">
+                  <Orbit />
+                  <h3>Pocket Planetarium</h3>
+                  <small>Create a sky print →</small>
+                </Link>
                 {upcoming.map((name) => (
                   <article className="panel" key={name}>
                     <small>Upcoming</small>
@@ -325,6 +337,7 @@ export default function Dashboard() {
                   Last successful print:{" "}
                   {stats.last ? new Date(stats.last).toLocaleString() : "Never"}
                 </small>
+                <MailboxQR />
               </section>
             )}
             {tab === "Settings" && <Settings initial={prefs} saved={refresh} />}
@@ -497,8 +510,8 @@ export default function Dashboard() {
                 )}
                 <small>
                   {gray
-                    ? "Allow about 2 mm lead-in and 12 mm extra feed."
-                    : "Depth comparison prints seven samples at one heat setting. Allow about 12 mm extra feed."}{" "}
+                    ? `Allow about 2 mm lead-in and ${feed} mm extra feed.`
+                    : `Depth comparison prints seven samples at one heat setting. Allow about ${feed} mm extra feed.`}{" "}
                   Each separate test feeds paper. Print quality check combines
                   text, solid marks and mountains in one print.
                 </small>

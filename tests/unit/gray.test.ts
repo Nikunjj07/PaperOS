@@ -100,7 +100,7 @@ it("builds full and partial LZO blocks with LE lengths, CRC, speed and feed", ()
   const packets = grayJob({ ...sample, bytes, height: 45 });
   expect(packets[0].data).toEqual(frame(0xaf, [4, 16]));
   expect(packets[1].data).toEqual(frame(0xbe, [0, 1]));
-  const parts = packets.slice(2, -2);
+  const parts = packets.slice(2, -3);
   expect(parts.length).toBe(4);
   const restored: number[] = [];
   parts.forEach(({ data }, i) => {
@@ -119,7 +119,7 @@ it("builds full and partial LZO blocks with LE lengths, CRC, speed and feed", ()
   });
   expect(restored.slice(0, 3072).every((v) => v === 0)).toBe(true);
   expect(Uint8Array.from(restored.slice(3072))).toEqual(bytes);
-  for (const tail of packets.slice(-2))
+  for (const tail of packets.slice(-3))
     expect(tail.data).toEqual(frame(0xa1, [48, 0]));
 });
 it("matches the uncompressed preview, retains 16 shades and keeps QR codes readable", () => {

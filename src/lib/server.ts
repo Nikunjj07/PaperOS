@@ -33,21 +33,24 @@ export function backend() {
     PAPEROS_DEFAULT_MAILBOX_SLUG: box,
     PAPEROS_HOURLY_LIMIT: limit,
   } = env.data;
-  const connect = (key: string) => createClient(SUPABASE_URL, key, {
-    auth: {
-      persistSession: false,
-      autoRefreshToken: false,
-      detectSessionInUrl: false,
-    },
-    global: {
-      fetch: (url, init) => fetch(url, { ...init, cache: "no-store" }),
-    },
-  });
+  const connect = (key: string) =>
+    createClient(SUPABASE_URL, key, {
+      auth: {
+        persistSession: false,
+        autoRefreshToken: false,
+        detectSessionInUrl: false,
+      },
+      global: {
+        fetch: (url, init) => fetch(url, { ...init, cache: "no-store" }),
+      },
+    });
   // Keep the owner session separate from privileged RPC and storage calls.
   const client = connect(SUPABASE_SECRET_KEY);
   const auth = connect(SUPABASE_PUBLISHABLE_KEY).auth;
   async function op(action: string, args: object = {}) {
-    const { data, error } = await client.rpc("mail_op", {
+    const rpc =
+      action === "archive" || action === "favourite" ? "archive_op" : "mail_op";
+    const { data, error } = await client.rpc(rpc, {
       box,
       owner_uid: owner,
       action,
