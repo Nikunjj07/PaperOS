@@ -1,5 +1,9 @@
 # Decisions — 2026-12-29
 
+## Spotify metadata
+
+`POST /api/spotify` accepts only a 22-character track ID, constructs a fixed Spotify HTTPS path and rejects redirects. Read at most 128 KiB of public HTML metadata with a timeout, a small process-local cache and a concurrency limit. No audio, embed scripts, Spotify credentials, share tokens or sender fields are needed for lookup. Spotify may change or restrict its public page metadata; preserve manual entry and retry. The browser displays the cover directly from the Spotify image CDN without a referrer. Only an explicit sender action adds it to the existing private PNG workflow. The optional editable details line is stored with the block, so no migration is needed.
+
 PaperOS Thermal is an optional fixed bitmap font for regular text. Generate `src/lib/thermal-font.json` with `node scripts/build-thermal-font.mjs` using the bundled DM Sans Semibold (SIL OFL 1.1, `public/fonts/dm-sans-OFL.txt`). The same masks and integer advances drive wrapping, preview, server admission and printing. Reinforce the thinnest parts of each glyph at generation time; never dilate completed pages, QR codes, pictures or drawings. For unsupported characters render the entire block through the prior Crisp text path to preserve shaping. No automatic printer mode changes.
 
 2026-12-30 update: fixed energy 5000 applies to monochrome only. At the owner's request Native grayscale now follows the Android-derived reference through level 7 (5945), replacing the former 4100 cap. No software depth boost in this mode. Native grayscale is a separate opt-in under Image with no automatic selection or fallback. Levels above 4 require confirmation before calibration. Approval stays in memory for the current connection and tested depth. The saved preference alone cannot authorize a print. See HARDWARE.md for evidence and limits.

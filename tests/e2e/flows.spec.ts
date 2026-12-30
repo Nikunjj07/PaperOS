@@ -1,5 +1,62 @@
 import { test, expect, type Page } from "@playwright/test";
 import { createCanvas } from "@napi-rs/canvas";
+test("Spotify track autofill keeps edits, replaces stale metadata and handles failures", async ({
+  page,
+}) => {
+  const cover = `https://i.scdn.co/image/${"a".repeat(40)}`;
+  await page.route(cover, (route) =>
+    route.fulfill({
+      body: createCanvas(10, 10).toBuffer("image/png"),
+      contentType: "image/png",
+      headers: { "Access-Control-Allow-Origin": "*" },
+    }),
+  );
+  let release!: () => void;
+  const delay = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  const lookups: string[] = [];
+  await page.route("**/api/spotify", async (route) => {
+    const { id } = route.request().postDataJSON();
+    lookups.push(id);
+    if (id.startsWith("a")) await delay;
+    if (id.startsWith("c"))
+      return route.fulfill({ status: 502, json: { error: "Unavailable" } });
+    await route.fulfill({
+      json: {
+        title: "Original",
+        artist: "Artist " + id[0],
+        details: "Demo · 2025 · 3:05",
+        cover,
+      },
+    });
+  });
+  await page.goto("/send/music");
+  const link = page.getByLabel("Music link");
+  const track = (c: string) =>
+    `https://open.spotify.com/intl-in/track/${c.repeat(22)}?si=sample`;
+  await link.fill(track("a"));
+  await expect.poll(() => lookups.length).toBe(1);
+  await page.getByLabel("Song title").fill("My edit");
+  await page.getByLabel("Personal message").fill("Keep me");
+  release();
+  await expect(page.getByLabel("Artist")).toHaveValue("Artist a");
+  await expect(page.getByLabel("Song title")).toHaveValue("My edit");
+  await expect(page.getByLabel("Album, year")).toHaveValue(
+    "Demo · 2025 · 3:05",
+  );
+  await page.getByText("Include Spotify cover").click();
+  await expect(page.getByText("Remove Spotify cover")).toBeVisible();
+  await link.fill(track("b"));
+  await expect(page.getByLabel("Artist")).toHaveValue("Artist b");
+  await expect(page.getByText("Include Spotify cover")).toBeVisible();
+  await link.fill(track("c"));
+  await expect(page.getByText("Retry lookup")).toBeVisible();
+  await expect(page.getByLabel("Artist")).toHaveValue("");
+  await expect(page.getByLabel("Personal message")).toHaveValue("Keep me");
+  await expect(page.getByLabel("Favourite timestamp")).toHaveValue("");
+  expect(lookups).toEqual(["a".repeat(22), "b".repeat(22), "c".repeat(22)]);
+});
 test("responsive postal forms", async ({ page }, info) => {
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));

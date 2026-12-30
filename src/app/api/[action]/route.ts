@@ -4,6 +4,8 @@ import { z } from "zod";
 import { authorized, backend, Problem } from "@/lib/server";
 import { send, hydrate } from "@/lib/media";
 import { preferences, defaults } from "@/lib/letters";
+import { lookupTrack } from "@/lib/spotify-server";
+import { trackIdPattern } from "@/lib/spotify";
 const reply = (data: unknown, status = 200) =>
   NextResponse.json(data, {
     status,
@@ -39,6 +41,19 @@ export async function POST(
       throw new Problem(403, "Open PaperOS directly.");
     const { action } = await params;
     const body = await read(req, action === "send" ? 3900000 : 4096);
+    if (action === "spotify") {
+      const { id } = z
+        .strictObject({ id: z.string().regex(trackIdPattern) })
+        .parse(body);
+      try {
+        return reply(await lookupTrack(id));
+      } catch {
+        return reply(
+          { error: "Couldn’t load Spotify details. Enter them manually." },
+          502,
+        );
+      }
+    }
     const jar = await cookies();
     if (action === "logout") {
       jar.delete("paperos");
@@ -52,8 +67,7 @@ export async function POST(
           password: z.string().min(1).max(500),
         })
         .parse(body);
-      const { data, error } =
-        await db.auth.signInWithPassword(credentials);
+      const { data, error } = await db.auth.signInWithPassword(credentials);
       if (error || !data.session || data.user.id !== db.owner)
         throw new Problem(
           401,

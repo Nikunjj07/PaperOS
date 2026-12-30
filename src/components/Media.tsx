@@ -1,4 +1,4 @@
-import { useRef, useState, type PointerEvent } from "react";
+import { useLayoutEffect, useRef, useState, type PointerEvent } from "react";
 import { Camera, Upload, RotateCw, Undo2, Redo2, Eraser } from "lucide-react";
 type Change = (image: string) => void;
 const initial = {
@@ -11,6 +11,14 @@ const initial = {
   contrast: 100,
 };
 export function Photo({ change }: { change: Change }) {
+  // Image decoding may finish after a Spotify lookup or another field edit.
+  const commit = useRef<Change | null>(change);
+  useLayoutEffect(() => {
+    commit.current = change;
+    return () => {
+      commit.current = null;
+    };
+  }, [change]);
   const original = useRef<HTMLCanvasElement | null>(null),
     display = useRef<HTMLCanvasElement>(null);
   const [settings, set] = useState(initial),
@@ -31,7 +39,7 @@ export function Photo({ change }: { change: Change }) {
       );
       dest.width = 1;
       dest.height = 1;
-      change("");
+      commit.current?.("");
       return;
     }
     warn("");
@@ -58,7 +66,7 @@ export function Photo({ change }: { change: Change }) {
     ctx.rotate((s.angle * Math.PI) / 180);
     ctx.filter = `brightness(${s.brightness}%) contrast(${s.contrast}%)`;
     ctx.drawImage(src, -src.width / 2, -src.height / 2);
-    change(dest.toDataURL());
+    commit.current?.(dest.toDataURL());
   }
   async function load(file?: File) {
     if (!file) return;
@@ -72,6 +80,7 @@ export function Photo({ change }: { change: Change }) {
         throw Error();
       const image = await createImageBitmap(file);
       try {
+        if (!commit.current) return;
         if (image.width * image.height > 50000000) throw Error();
         const scale = Math.min(1, 2048 / Math.max(image.width, image.height));
         const c = document.createElement("canvas");

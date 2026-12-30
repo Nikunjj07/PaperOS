@@ -207,13 +207,17 @@ export default function Composer({
                   )}
                   <Editor
                     b={b}
-                    change={(block) =>
-                      update({
-                        blocks: letter.blocks.map((v, j) =>
+                    review={review}
+                    change={(block) => {
+                      set((prev) => ({
+                        ...prev,
+                        blocks: prev.blocks.map((v, j) =>
                           j === i ? block : v,
                         ),
-                      })
-                    }
+                      }));
+                      measure(0);
+                      warn("");
+                    }}
                   />
                   {surprise && <hr />}
                 </div>

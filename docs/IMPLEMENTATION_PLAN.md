@@ -1,4 +1,5 @@
 # Acceptance plan
+- [x] Add editable Spotify track autofill and opt-in cover artwork for Music, Surprise and Time Capsule
 - [x] P0 Initialize, start and verify strict checks
 - [x] P1 Research and fixture-test exact BLE frames before device use
 - [x] P2 Measure, rasterize, pack and decode QR before sender integration
@@ -16,4 +17,6 @@
 - [x] Add selectable bitmap type, whole-dot layout and a two-dot stroke minimum for supported letters
 - [ ] Owner: inspect the Thermal sample on paper
 - [ ] Owner: check one depth-4 strip on the updated profile, then image and QR if successful
-- [ ] External: verify deployed services and physical checklist before real mail
+- [x] Production HTTPS and isolated live submission, claim and retrieval verified
+- [x] Owner confirmed live sign-in and Android Chrome printing
+- [ ] External: verify physical calibration QR and final print quality

@@ -1,4 +1,5 @@
 # External verification
 - Resolved: CLI authenticated, hosted schema and private storage provisioned, server access verified.
-- Resolved: confirmed Auth account and matching home mailbox verified. Owner sign-in and live submission still need a user test.
+- Resolved: production HTTPS deployed, owner confirms sign-in and Android printing. Synthetic live text, image submission and private retrieval verified.
+- iPhone Safari and Chrome lack Web Bluetooth. Use Android Chrome or supported desktop Chrome for printing. A printed calibration QR scan and final quality assessment are outstanding.
 - Open: owner reports image mode slightly more intact than hardware text. Semibold print quality, physical temperature and QR scanning remain unverified. Never induce overheating.

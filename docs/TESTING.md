@@ -1,5 +1,9 @@
 # Verification
 
+Spotify: parser tests use synthetic metadata with entities and multiple artists, check link boundaries, byte limits, image host restrictions, deduplication and compatibility with older Music blocks. Chrome intercepts metadata and cover requests locally to test editing during lookup, changing links, including artwork and manual fallback. For a live smoke check use a public Spotify track at `/send/music` without sending the letter.
+
+With explicit approval only, `node --env-file=.env.local scripts/verify-launch.mjs --live https://paperos-weld.vercel.app` exercises production submission and live service-side retrieval. It creates a scheduled synthetic request, briefly visible in counts, isolates it before claiming, then cleans up. One intake rate-limit hit remains until expiry. This does not test a physical print or mark mail delivered.
+
 Thermal lettering: verify all 204 glyphs at each of three sizes for 2×2 support, distinct uppercase I and lowercase l, integer centering, wrap, unchanged signatures, unsupported text fallback selection, identical monochrome and grayscale coverage, saved preferences and sticky note weights. Physical rendering is a separate owner check.
 Record actual runs in PROGRESS. Keep hardware observations separate.
 

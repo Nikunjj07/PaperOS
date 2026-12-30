@@ -28,6 +28,7 @@ export const limits = {
   occasion: 60,
   title: 80,
   artist: 80,
+  details: 120,
   blocks: 8,
   media: 3,
 };
@@ -131,6 +132,7 @@ const block = z.discriminatedUnion("kind", [
       .refine(musicURL, "Enter a Spotify, YouTube or Apple Music link."),
     artist: required(limits.artist),
     title: required(limits.title),
+    details: field(limits.details).optional(),
     lyrics: field(limits.lyrics),
     message: field(limits.message),
     time: z
@@ -181,7 +183,8 @@ export function combined(blocks: Block[]) {
             "text",
             "location",
             "caption",
-            "artist",
+              "artist",
+              "details",
             "title",
             "lyrics",
             "message",
@@ -287,6 +290,7 @@ export async function printable(
       case "Music":
         text(b.title, "center", 32);
         text(b.artist, "center");
+        if (b.details) text(b.details, "center", 20);
         text(b.lyrics);
         text(b.message);
         if (musicURL(b.url)) elements.push({ kind: "qr", url: b.url });

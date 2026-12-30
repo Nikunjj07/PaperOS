@@ -1,4 +1,6 @@
 # Letters from Everywhere
+
+Music blocks accept full HTTPS Spotify track links, including localized links and share parameters. The editor looks up the title, artists, album, year and duration, with optional cover inclusion. Fields remain editable. Playlists, albums and other supported providers use manual entry. Lyrics, timestamps and personal messages are always sender supplied.
 PaperOS turns digital notes into physical discoveries on a Spenco CR40 SC03h (56 mm stock; 384 dots, ~8/mm, 12 dots padding, 1600 rows default). Windows Chrome/Edge and Android Chrome. Warm paper, vintage postal illustrations, restrained serif typography, touch and keyboard support.
 
 Anyone chooses Letter (500), Photograph or Doodle (100 caption), Postcard (200 plus optional location), Music (Spotify/YouTube/Apple Music QR, 150 excerpt and 150 message), Time Capsule (schedule any format), Surprise (500 combined). Compose, preview measured monochrome, optionally sign (name 30) or stay anonymous, optionally schedule in local time, review and send once. Success: “Your letter is on its way.”

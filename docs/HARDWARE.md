@@ -1,5 +1,7 @@
 # Lowercase SC03h
 
+Owner confirmed printing through Android Chrome on the deployed site. iOS Safari and [iOS Chrome](https://support.google.com/chrome/answer/6362090?co=GENIE.Platform%3DiOS&hl=en) cannot connect via Web Bluetooth. They can still send letters. Use the phone camera to check the printed calibration QR.
+
 ## Thermal bitmap lettering
 
 In Settings select **Regular text font → Thermal · 203 dpi bitmap**, leave Bold text off for the lighter weight and save. Inspect the live sample first. With a cool printer use **Printer → Sticky note comparison → Print note · image mode**. The sample uses the selected Thermal weight with fixed 1-bit image energy 5000. Thermal changes only regular lettering, independently of printer mode. Classic and Crisp retain the original semibold sticky note sample. Check line breaks before sending long letters. Two dots at 8 dots/mm are about 0.25 mm on paper; physical continuity also depends on the roll and printer.

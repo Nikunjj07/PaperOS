@@ -1,5 +1,17 @@
 # Progress
 
+## Spotify autofill
+
+Added editable Music block metadata and opt-in Spotify cover artwork. Verified three public track lookups locally, including multiple artists and one retry after a transient failure. Checked cover inclusion and the mobile layout in Chrome without submitting. Unit tests (28), lint and production dependency audit passed.
+
+## 2026-12-30 · Production launch
+
+Attached `letters.nikunjkabra.me` to `paperos`. Owner saved the Namecheap CNAME. Vercel confirmed configuration and issued HTTPS. Direct TLS verification against the Vercel endpoint returned PaperOS home and letter composer 200, intake enabled, anonymous dashboard redirect and stats 401. The portfolio at apex and www returned 200. Some resolvers initially cached the previous missing record. Regenerated and digitally decoded the mailbox QR for the custom hostname.
+
+Deployed https://paperos-weld.vercel.app via the authenticated Vercel CLI, Next.js/Node 24 and six production-only secrets. First deployment was automatically assigned to production. Public HTTPS intake, seven mobile layouts, login redirect, invalid session denial and six anonymous private action denials passed. No server secret markers in ten public JS files. Seven Supabase connectivity checks passed.
+
+Production synthetic scheduled submission and duplicate succeeded. Moved only the generated request into a temporary mailbox; verified future exclusion, one winner across simultaneous claims, text and private PNG pixel equality, blocked public reads, and release. Removed the test PNG and both test rows. No actual mail claimed or print confirmed. Owner confirmed hosted login and Android Chrome printing. Physical QR and final quality sign-off pending. Mailbox QR in docs digitally decoded. No connected phone was available to the agent.
+
 ## Thermal bitmap lettering
 
 Production build, standalone typecheck and all three isolated Chrome scenarios passed. Regular and bold Thermal note samples each matched all 5,760 bytes between Chrome and the server canvas.
@@ -51,7 +63,7 @@ Implemented the seven send formats, printed preview, server validation, Supabase
 
 Final combined Playwright rerun: 3/3 passed in 1.2 minutes. Reviewed the blind mailbox and over-limit error screenshots. No server environment names or mock access token found in generated static JS.
 
-## Next work
+## Historical provisioning notes (before launch)
 
 Hosted project `xxasltpojewuppdyerga` linked with CLI 3.8. With approval, applied 001_mail.sql after dry run and pushed only auth.enable_signup=false. Verified four RLS-enabled tables, no anon or authenticated SELECT, server RPC grant and no anonymous RPC access. Never inspect `.env.local`.
 
