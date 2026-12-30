@@ -9,6 +9,8 @@ One authorized owner sees counts only. Poll without payloads. Database UTC avail
 
 Music Memories lives at `/music-memories`. It shares Spotify lookup, artwork, scheduling and the private mailbox with Music letters. Each receipt can include a dedication (150 characters), a listening memory (240), a calendar date, a place (60), a favourite timestamp and a link QR. The listening date does not schedule delivery.
 
-Location Souvenirs, Pocket Planetarium, The Visitor Archive, The Infinite Rabbit Hole and The Case File are upcoming. Defer multi-owner UI, native clients, tracking, voice, automation and bridges. Open: actual feed, resolution and BLE behaviour.
+Location Souvenirs at `/location-souvenirs` offers Classic Souvenir (street map, coordinates, date and memory), Map Poster (large map with minimal text) and Memory Postcard (photo, small map and handwritten-style note). Search by place or enter decimal latitude, longitude. No GPS permission is requested.
+
+Pocket Planetarium, The Visitor Archive, The Infinite Rabbit Hole and The Case File are upcoming. Defer multi-owner UI, native clients, tracking, voice, automation and bridges. Open: actual feed, resolution and BLE behaviour.
 
 Defaults: intake and effects on, normal density, Atkinson photos, 12-dot padding (8–32), 1600-row bitmap (600–3200), plus 96-dot feed. Up to eight surprise blocks, three images including drawings, 500 combined characters including captions, locations and music labels. Signature 50, occasion/location 60, track/artist 80 each. Anonymous toggle clears signature and sender. Server accepts normalized PNG only. Owner session ends at access-token expiry. No published sender history.

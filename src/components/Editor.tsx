@@ -1,7 +1,14 @@
 import { Photo, Doodle } from "./Media";
-import { type Block, limits } from "@/lib/letters";
+import { type Block, limits, templates, coordinates } from "@/lib/letters";
+import { findPlaces, streets, snapshot, type Place } from "@/lib/street-map";
 import { units } from "@/lib/render";
-import { useEffect, useEffectEvent, useRef, useState } from "react";
+import {
+  useEffect,
+  useEffectEvent,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
 import Image from "next/image";
 import { spotifyTrackId, type TrackInfo } from "@/lib/spotify";
 export function Field({
@@ -237,6 +244,204 @@ function MusicFields({
     </>
   );
 }
+type Souvenir = Extract<Block, { kind: "Souvenir" }>;
+function SouvenirFields({
+  b,
+  change,
+}: {
+  b: Souvenir;
+  change: (block: Block) => void;
+}) {
+  const [query, setQuery] = useState("");
+  const [places, list] = useState<Place[]>([]);
+  const [notice, status] = useState("");
+  const [busy, load] = useState(false);
+  const source = useRef<HTMLCanvasElement | null>(null);
+  const story = useRef({ text: "", day: "" });
+  const request = useRef<AbortController | null>(null);
+  useEffect(() => () => request.current?.abort(), []);
+  const postcard = b.template === "Memory Postcard",
+    poster = b.template === "Map Poster";
+  const latest = useRef(b);
+  useLayoutEffect(() => {
+    latest.current = b;
+  }, [b]);
+  function update(fields: Partial<Souvenir>) {
+    latest.current = { ...latest.current, ...fields };
+    change(latest.current);
+  }
+  function crop(template: Souvenir["template"]) {
+    if (!source.current) return "";
+    const image = snapshot(
+      source.current,
+      template === "Map Poster"
+        ? 480
+        : template === "Memory Postcard"
+          ? 144
+          : 288,
+    );
+    status(
+      image
+        ? ""
+        : "No streets in this view. Choose a nearby town or another place.",
+    );
+    return image;
+  }
+  async function run(task: (signal: AbortSignal) => Promise<void>) {
+    request.current?.abort();
+    const controller = new AbortController();
+    request.current = controller;
+    load(true);
+    status("");
+    try {
+      await task(
+        AbortSignal.any([controller.signal, AbortSignal.timeout(15000)]),
+      );
+    } catch {
+      if (!controller.signal.aborted)
+        status("Couldn’t load this place. Check the coordinates or try again.");
+    } finally {
+      if (!controller.signal.aborted) load(false);
+    }
+  }
+  async function select(place: Place, signal: AbortSignal) {
+    source.current = null;
+    update({ image: "", location: "" });
+    const map = await streets(place, signal);
+    signal.throwIfAborted();
+    source.current = map;
+    list([]);
+    update({
+      location: units(place.name.split(", ")[0])
+        .slice(0, limits.location)
+        .join(""),
+      lat: place.lat,
+      lon: place.lon,
+      image: crop(b.template),
+    });
+  }
+  function search() {
+    list([]);
+    void run(async (signal) => {
+      const results = await findPlaces(query.trim(), signal);
+      signal.throwIfAborted();
+      if (!results.length)
+        status("No matches. Try a town or latitude, longitude.");
+      else if (!results[0].name) await select(results[0], signal);
+      else list(results);
+    });
+  }
+  return (
+    <>
+      <fieldset className="stack min-w-0" disabled={busy}>
+        <legend className="label mb-3">01 / Choose a template</legend>
+        {templates.map((t, i) => (
+          <button
+            key={t}
+            type="button"
+            aria-pressed={b.template === t}
+            className="flex-col !items-start text-left"
+            onClick={() => {
+              if (t === b.template) return;
+              if (
+                b.photo &&
+                !confirm("Switch templates and remove the postcard photo?")
+              )
+                return;
+              if (!poster) story.current = { text: b.text, day: b.day };
+              update({
+                template: t,
+                image: crop(t),
+                photo: "",
+                ...(t === "Map Poster" ? { text: "", day: "" } : story.current),
+              });
+            }}
+          >
+            <strong>{t}</strong>
+            <small>
+              {
+                [
+                  "Street map, coordinates, date and memory",
+                  "Large street map with a place name and coordinates",
+                  "Photograph, small map and handwritten note",
+                ][i]
+              }
+            </small>
+          </button>
+        ))}
+        <hr />
+        <h3>02 / Find your place</h3>
+        <small>
+          Place searches go to Photon. Coordinates skip search. OpenFreeMap
+          receives the map area. Choose a public place to avoid sharing a
+          private address.
+        </small>
+        <label>
+          Place or coordinates
+          <input
+            value={query}
+            maxLength={140}
+            placeholder="Jaipur or 26.9124, 75.7873"
+            onChange={(e) => {
+              setQuery(e.target.value);
+              list([]);
+            }}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" && query.trim()) search();
+            }}
+          />
+        </label>
+        <button disabled={!query.trim()} onClick={search}>
+          {busy ? "Loading…" : "Find place"}
+        </button>
+        {places.map((p, i) => (
+          <button
+            className="flex-col"
+            key={i}
+            onClick={() => run((signal) => select(p, signal))}
+          >
+            <span className="[overflow-wrap:anywhere]">{p.name}</span>
+            <small>{coordinates(p.lat, p.lon)}</small>
+          </button>
+        ))}
+        {notice && <p role="alert">{notice}</p>}
+        {b.image && (
+          <>
+            <strong>{coordinates(b.lat, b.lon)}</strong>
+            <Field
+              label="Printed place name"
+              limit={limits.location}
+              value={b.location}
+              onChange={(location) => update({ location })}
+            />
+          </>
+        )}
+        {!poster && (
+          <>
+            <hr />
+            <h3>03 / {postcard ? "Your postcard" : "Your memory"}</h3>
+            {postcard && <Photo change={(photo) => update({ photo })} />}
+            <label>
+              Visit date (optional)
+              <input
+                type="date"
+                value={b.day}
+                onChange={(e) => update({ day: e.target.value })}
+              />
+            </label>
+            <Field
+              label={postcard ? "Handwritten note" : "Memory"}
+              rows={4}
+              limit={limits.postcard}
+              value={b.text}
+              onChange={(text) => update({ text })}
+            />
+          </>
+        )}
+      </fieldset>
+    </>
+  );
+}
 export default function Editor({
   b,
   change,
@@ -251,6 +456,8 @@ export default function Editor({
       <Photo change={(image) => change({ ...b, image })} />
     ) : null;
   switch (b.kind) {
+    case "Souvenir":
+      return <SouvenirFields b={b} change={change} />;
     case "Text":
       return (
         <>

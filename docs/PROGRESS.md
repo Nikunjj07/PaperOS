@@ -1,5 +1,11 @@
 # Progress
 
+## Location Souvenirs
+
+Map credits appear beside the public thermal preview during composition and review. All three private souvenir print layouts omit the credit lines. Include attribution when sharing maps publicly.
+
+Local implementation of three templates. Verified public Jaipur search results and a mobile poster preview from real street tiles at 26.9124, 75.7873. Production build, lint, typecheck, production dependency audit and 31 unit tests passed. All five browser scenarios passed across runs, including a targeted rerun after correcting the souvenir test selectors. Hosted storage and physical printing remain unverified for souvenirs.
+
 ## Music Memories
 
 Local implementation includes home and dashboard links, a dedicated composer and a 384-dot receipt. Production build, lint, strict type checking, 29 unit tests and four Chrome scenarios passed. Verified QR decoding, responsive layouts, submission, simulated printing, explicit confirmation and archived receipt artwork with isolated fixtures. Increased the browser test timeout for the longer receipt without changing printer pacing.

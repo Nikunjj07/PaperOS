@@ -64,8 +64,24 @@ export async function normalize(url: string, doodle: boolean) {
     );
   }
 }
-const images = (letter: Letter) =>
-  letter.blocks.flatMap((b) => ("image" in b && b.image ? [b] : []));
+// Keep the attachment order identical to printable(): photograph before map.
+function images(letter: Letter) {
+  const refs: { image: string; kind: string }[] = [];
+  for (const b of letter.blocks) {
+    if (b.kind === "Souvenir" && b.photo)
+      refs.push({
+        kind: "Photograph",
+        get image() {
+          return b.photo;
+        },
+        set image(value: string) {
+          b.photo = value;
+        },
+      });
+    if ("image" in b && b.image) refs.push(b);
+  }
+  return refs;
+}
 export async function send(db: Backend, body: unknown, ip: string) {
   const { key, letter } = z
     .strictObject({ key: z.uuid(), letter: submission })

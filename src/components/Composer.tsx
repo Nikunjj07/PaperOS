@@ -41,7 +41,15 @@ export default function Composer({
       track.receipt = { dedication: "", memory: "", place: "", day: "" };
     return value;
   });
-  const item = receipt ? "receipt" : "letter";
+  const souvenir = initial === "Souvenir";
+  const item = souvenir ? "souvenir" : receipt ? "receipt" : "letter";
+  const title = souvenir
+    ? "Location Souvenirs"
+    : receipt
+      ? "Music Memories"
+      : capsule
+        ? "Time Capsule"
+        : initial;
   const [ids, identify] = useState(["first"]);
   const [prefs, configure] = useState(defaults);
   const [anonymous, anon] = useState(false),
@@ -108,6 +116,12 @@ export default function Composer({
     warn("");
     if (scheduled && !(Date.parse(date) > Date.now()))
       return warn("Select a future date and time.");
+    if (
+      souvenir &&
+      letter.blocks[0].kind === "Souvenir" &&
+      !letter.blocks[0].image
+    )
+      return warn("Choose a place and load its map first.");
     const result = submission.safeParse({
       ...letter,
       scheduled: scheduled ? new Date(date).toISOString() : null,
@@ -147,15 +161,10 @@ export default function Composer({
           <ArrowLeft size={16} />
           All formats
         </Link>
-        <h1>
-          {review
-            ? `Review your ${item}`
-            : receipt
-              ? "Music Memories"
-              : capsule
-                ? "Time Capsule"
-                : initial}
-        </h1>
+        <h1>{review ? `Review your ${item}` : title}</h1>
+        {souvenir && !review && (
+          <p>Choose a place and turn its streets into a keepsake on paper.</p>
+        )}
         {receipt && !review && (
           <p>
             Pick a song and tell me where it takes you. I’ll get your story on
@@ -357,7 +366,7 @@ export default function Composer({
               <>
                 <h2>Ready to send?</h2>
                 <p>
-                  {receipt ? "Music Memories" : letter.format} ·{" "}
+                  {souvenir || receipt ? title : letter.format} ·{" "}
                   {letter.sender.trim() || "Anonymous"}
                 </p>
                 <p>
@@ -398,6 +407,24 @@ export default function Composer({
             <span className="label">
               {receipt ? "Receipt preview" : "Thermal preview"}
             </span>
+            {souvenir && (
+              <small className="text-center">
+                <a className="underline" href="https://openfreemap.org/">
+                  OpenFreeMap
+                </a>{" "}
+                ·{" "}
+                <a className="underline" href="https://openmaptiles.org/">
+                  © OpenMapTiles
+                </a>{" "}
+                ·{" "}
+                <a
+                  className="underline"
+                  href="https://www.openstreetmap.org/copyright"
+                >
+                  © OpenStreetMap contributors
+                </a>
+              </small>
+            )}
             <div className="slip" ref={preview} />
             <small aria-live="polite">
               {height

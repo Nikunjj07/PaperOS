@@ -1,5 +1,7 @@
 # Verification
 
+Location Souvenirs: unit tests exercise template limits, coordinate validation and independent photo/map round trips with isolated storage. Browser fixtures use a synthetic vector tile and search result. For a live data check, search Jaipur or enter `26.9124, 75.7873`, name the place, switch templates, and review without sending. Search and tile availability depend on external services.
+
 With explicit live authorization and hosted credentials in `.env.local`, run `npx tsx@4.21.0 --env-file=.env.local scripts/verify-music.ts --live`. This runs local server code against a disposable hosted mailbox. It exercises a synthetic database confirmation without connecting to a device and removes the fixture in `finally`. It does not verify a deployed UI or physical delivery.
 
 Music Memories: run `pnpm test` for calendar dates, length limits, Surprise exclusion and decoding a rendered Spotify QR. Run `pnpm build` then `pnpm e2e` for widths from 360 to 1440 px, a mobile receipt with synthetic artwork, manual metadata, dedication, listening date, place and memory, plus owner confirmation and archived PNG recovery. The fixture simulates Bluetooth. Physical acceptance still requires the owner to print a receipt and scan the QR on paper.

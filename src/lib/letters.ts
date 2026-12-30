@@ -15,7 +15,13 @@ export const formats = [
   "Music",
   "Surprise",
 ] as const;
-export type Format = (typeof formats)[number];
+const storedFormats = [...formats, "Souvenir"] as const;
+export type Format = (typeof storedFormats)[number];
+export const templates = [
+  "Classic Souvenir",
+  "Map Poster",
+  "Memory Postcard",
+] as const;
 export const limits = {
   text: 500,
   caption: 100,
@@ -111,6 +117,17 @@ const media = z
 const caption = field(limits.caption);
 const block = z.discriminatedUnion("kind", [
   z.strictObject({
+    kind: z.literal("Souvenir"),
+    template: z.enum(templates),
+    location: required(limits.location),
+    lat: z.number().min(-85).max(85),
+    lon: z.number().min(-180).max(180),
+    day: z.union([z.literal(""), z.iso.date()]),
+    text: field(limits.postcard),
+    image: media,
+    photo: z.union([media, z.literal("")]),
+  }),
+  z.strictObject({
     kind: z.literal("Text"),
     text: required(limits.text),
     face: z.enum(["Classic", "Handwritten", "Typewriter"]),
@@ -157,6 +174,18 @@ const block = z.discriminatedUnion("kind", [
 export type Block = z.infer<typeof block>;
 export function fresh(kind: Block["kind"]): Block {
   switch (kind) {
+    case "Souvenir":
+      return {
+        kind,
+        template: "Classic Souvenir",
+        location: "",
+        lat: 0,
+        lon: 0,
+        day: "",
+        text: "",
+        image: "",
+        photo: "",
+      };
     case "Text":
       return { kind, text: "", face: "Classic", align: "left" };
     case "Photograph":
@@ -209,7 +238,7 @@ export function combined(blocks: Block[]) {
 export const submission = z
   .strictObject({
     version: z.literal(1),
-    format: z.enum(formats),
+    format: z.enum(storedFormats),
     sender: field(limits.sender),
     signature: field(limits.signature),
     occasion: field(limits.occasion),
@@ -221,6 +250,16 @@ export const submission = z
     const fail = (message: string) => ctx.addIssue({ code: "custom", message });
     if (v.scheduled && Date.parse(v.scheduled) <= Date.now())
       fail("Choose a future delivery time.");
+    for (const b of v.blocks) {
+      if (b.kind !== "Souvenir") continue;
+      if (v.format !== "Souvenir") fail("Send souvenirs separately.");
+      if (b.template === "Memory Postcard" && !b.photo)
+        fail("Add a photograph for your postcard.");
+      if (b.template !== "Memory Postcard" && b.photo)
+        fail("Only postcards include a photograph.");
+      if (b.template === "Map Poster" && (b.text || b.day))
+        fail("Posters contain only the map and place.");
+    }
     if (v.format === "Surprise") {
       if (v.blocks.some((b) => b.kind === "Music" && b.receipt))
         fail("Music receipts must be sent separately.");
@@ -254,6 +293,9 @@ export function draft(format: Format): Letter {
     ],
   };
 }
+export function coordinates(lat: number, lon: number) {
+  return `${Math.abs(lat).toFixed(4)}° ${lat < 0 ? "S" : "N"}   ${Math.abs(lon).toFixed(4)}° ${lon < 0 ? "W" : "E"}`;
+}
 export async function printable(
   letter: Letter,
   load: (s: string) => Promise<{ width: number; height: number }>,
@@ -269,6 +311,31 @@ export async function printable(
   };
   text(letter.occasion, "center", 30);
   for (const b of letter.blocks) {
+    if (b.kind === "Souvenir") {
+      const poster = b.template === "Map Poster",
+        postcard = b.template === "Memory Postcard";
+      if (postcard && b.photo)
+        elements.push({ kind: "image", source: await load(b.photo) });
+      if (!poster) text(b.location, "center", 32);
+      if (b.image) {
+        elements.push({
+          kind: "image",
+          source: await load(b.image),
+          ink: true,
+        });
+        elements.push({ kind: "rule" });
+      }
+      if (poster) text(b.location, "center", 34);
+      if (b.image && !postcard) text(coordinates(b.lat, b.lon), "center", 20);
+      text(b.day, "center", 20);
+      if (b.text)
+        elements.push({
+          kind: "text",
+          value: b.text,
+          face: postcard ? "Handwritten" : "Classic",
+        });
+      continue;
+    }
     if (b.kind === "Music" && b.receipt) {
       elements.push(
         {

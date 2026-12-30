@@ -1,4 +1,6 @@
 # Acceptance plan
+- [x] Implement only Classic Souvenir, Map Poster and Memory Postcard with private map snapshots.
+- [ ] Verify Location Souvenirs on hosted Supabase and physical paper.
 - [x] Add a dedicated Music Memories composer and printable receipt while retaining Music letters.
 - [x] Verify Music Memories against hosted Supabase with an isolated receipt and private artwork.
 - [ ] Verify a Music Memories receipt on paper, including the QR and artwork.

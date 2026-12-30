@@ -1,5 +1,9 @@
 # Decisions — 2026-12-29
 
+## Location Souvenirs
+
+Explicit place searches go from the browser to Photon. Decimal coordinate input skips Photon. The browser fetches public OpenFreeMap vector tiles for the selected area, draws roads and a centre marker, and crops one snapshot to the template. The mailbox stores coordinates rounded to four decimals, editable place name, selected content and private PNGs. The server normalizes both map and photo. Reprints never query a map provider. The map uses the ink rendering path while photos respect the owner's manual configuration. No API keys, migration or extra bucket required. Areas without visible roads require another selection.
+
 ## Music Memories
 
 The public `/music-memories` route adds an optional `receipt` object to a single Music block in the existing version-1 envelope. Older Music blocks keep their previous layout. Surprise rejects receipt blocks. No database migration, new environment variables, changes to printer settings or additional storage permissions are needed.

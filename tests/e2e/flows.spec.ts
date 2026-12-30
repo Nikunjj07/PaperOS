@@ -57,6 +57,77 @@ test("Spotify track autofill keeps edits, replaces stale metadata and handles fa
   await expect(page.getByLabel("Favourite timestamp")).toHaveValue("");
   expect(lookups).toEqual(["a".repeat(22), "b".repeat(22), "c".repeat(22)]);
 });
+test("three souvenir templates share a real vector tile format and preserve the story", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 360, height: 810 });
+  await page.route("https://photon.komoot.io/**", (route) =>
+    route.fulfill({
+      json: {
+        features: [
+          {
+            geometry: { coordinates: [0.011, 0.011] },
+            properties: { name: "Sample", country: "Test" },
+          },
+        ],
+      },
+      headers: { "Access-Control-Allow-Origin": "*" },
+    }),
+  );
+  // Synthetic MVT with one primary road crossing the tile's centre.
+  await page.route("https://tiles.openfreemap.org/**", (route) => {
+    const headers = { "Access-Control-Allow-Origin": "*" };
+    return route.request().url().endsWith(".pbf")
+      ? route.fulfill({
+          headers,
+          body: Buffer.from(
+            "GjZ4AgoOdHJhbnNwb3J0YXRpb24aBWNsYXNzIgkKB3ByaW1hcnkSEBICAAAYAiIICQCAIAqAQAA=",
+            "base64",
+          ),
+        })
+      : route.fulfill({
+          headers,
+          json: {
+            tiles: [
+              "https://tiles.openfreemap.org/planet/test/{z}/{x}/{y}.pbf",
+            ],
+          },
+        });
+  });
+  await page.goto("/");
+  await page.getByRole("link", { name: /Location Souvenirs/ }).click();
+  await expect(page.locator("fieldset button[aria-pressed]")).toHaveCount(3);
+  await page.getByLabel("Place or coordinates").fill("Sample");
+  await page.getByText("Find place", { exact: true }).click();
+  await page.getByText("Sample, Test").click();
+  await expect(page.getByLabel("Printed place name")).toHaveValue("Sample");
+  await page.getByLabel("Visit date").fill("2025-07-01");
+  await page.getByRole("textbox", { name: "Memory" }).fill("First visit");
+  const review = page.getByText("Review souvenir", { exact: true });
+  await review.click();
+  await page.getByText("Back to editing").click();
+  await page.getByText("Map Poster", { exact: true }).click();
+  await expect(page.getByLabel("Visit date")).toHaveCount(0);
+  await review.click();
+  await page.getByText("Back to editing").click();
+  await page.getByText("Memory Postcard", { exact: true }).click();
+  await expect(page.getByLabel("Handwritten note")).toHaveValue("First visit");
+  await review.click();
+  await expect(page.locator("main [role=alert]")).toContainText(
+    "Add a photograph",
+  );
+  await page.getByLabel("Choose photo").setInputFiles({
+    name: "example.png",
+    mimeType: "image/png",
+    buffer: createCanvas(200, 200).toBuffer("image/png"),
+  });
+  await page.getByRole("button", { name: "Rotate" }).waitFor();
+  await review.click();
+  await expect(page.getByText("Ready to send?")).toBeVisible();
+  expect(
+    await page.evaluate(() => document.documentElement.scrollWidth),
+  ).toBeLessThanOrEqual(360);
+});
 test("responsive postal forms", async ({ page }, info) => {
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
@@ -70,6 +141,7 @@ test("responsive postal forms", async ({ page }, info) => {
       "/send/postcard",
       "/send/music",
       "/music-memories",
+      "/location-souvenirs",
       "/send/time-capsule",
       "/send/surprise",
     ]) {
