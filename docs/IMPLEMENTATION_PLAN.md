@@ -1,4 +1,6 @@
 # Acceptance plan
+- [x] Require invitation access for immediate and scheduled submissions while retaining public creation and downloads.
+- [ ] On release approval, apply the invitation migration, verify the disposable hosted flow and deploy the app together.
 - [x] Group eight illustrated homepage cards in two collections, preserving all sending URLs.
 - [x] Add random xkcd strips with optional hover text and note; verify hosted private archive retrieval.
 - [ ] Check comic lettering on paper with the owner.

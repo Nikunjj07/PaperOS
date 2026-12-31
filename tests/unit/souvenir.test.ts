@@ -103,6 +103,7 @@ it("stores the photo and map privately and restores both for the handwritten pos
       letter: { ...draft("Souvenir"), blocks: [block] },
     },
     "fixture",
+    "a".repeat(64),
   );
   expect(files.size).toBe(2);
   expect(stored).not.toContain("base64");

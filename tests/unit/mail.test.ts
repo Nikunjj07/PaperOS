@@ -1,6 +1,27 @@
 import { PGlite } from "@electric-sql/pglite";
 import { readFileSync } from "node:fs";
-import { expect, it } from "vitest";
+import { expect, it, vi } from "vitest";
+import {
+  newSession,
+  issueCode,
+  invitationCode,
+  digest,
+} from "../../src/lib/invitations";
+it("issues readable codes and independent browser secrets", () => {
+  vi.stubEnv("SUPABASE_SECRET_KEY", "fixture-only");
+  try {
+    const { code, codeHash } = issueCode();
+    expect(code).toMatch(/^[A-Z2-9]{4}-[A-Z2-9]{4}$/);
+    expect(digest("code", invitationCode.parse(code.toLowerCase()))).toBe(
+      codeHash,
+    );
+    const { token, sessionHash } = newSession();
+    expect(sessionHash).toBe(digest("session", token));
+    expect(sessionHash).not.toBe(token);
+  } finally {
+    vi.unstubAllEnvs();
+  }
+});
 it("isolates owner, deduplicates, serializes claims, expires safely and archives", async () => {
   const db = new PGlite();
   const uid = crypto.randomUUID();
@@ -14,6 +35,10 @@ it("isolates owner, deduplicates, serializes claims, expires safely and archives
         "supabase/migrations/20261231020000_archive_favourites.sql",
         "utf8",
       ) +
+      readFileSync(
+        "supabase/migrations/20261231130000_invite_sending.sql",
+        "utf8",
+      ) +
       `
  insert into mailboxes(slug,owner_id) values('home','${uid}');`,
   );
@@ -24,6 +49,8 @@ it("isolates owner, deduplicates, serializes claims, expires safely and archives
       await db.query<{
         r: {
           error?: number;
+          id: string;
+          allowed: boolean;
           token: string;
           available: number;
           scheduled: number;
@@ -43,9 +70,63 @@ it("isolates owner, deduplicates, serializes claims, expires safely and archives
   await expect(op("stats")).rejects.toThrow();
   await expect(op("archive")).rejects.toThrow();
   await expect(db.query("select * from letters")).rejects.toThrow();
-  await db.exec("reset role");
+  await expect(db.query("select * from invitations")).rejects.toThrow();
+  await db.exec("reset role;set role service_role");
+  const codeHash = "a".repeat(64),
+    sessionHash = "b".repeat(64);
+  const credentials = { codeHash, sessionHash, fingerprint: "test" };
+  expect((await op("reserve")).error).toBe(403);
+  expect((await op("send", { sessionHash })).error).toBe(403);
+  expect(
+    (await op("invite", { label: "Test", codeHash }, crypto.randomUUID()))
+      .error,
+  ).toBe(403);
+  const invite = await op("invite", { label: "Test", codeHash });
+  const pairOfClaims = await Promise.all([
+    op("redeem", credentials),
+    op("redeem", credentials),
+  ]);
+  expect(pairOfClaims.filter((x) => x.error === 403)).toHaveLength(1);
+  expect((await op("access", { sessionHash })).allowed).toBe(true);
+  const listed = await op("invitations");
+  expect(listed.items).toMatchObject([
+    { id: invite.id, status: "Redeemed", label: "Test" },
+  ]);
+  expect(JSON.stringify(listed)).not.toContain(sessionHash);
+  expect(JSON.stringify(listed)).not.toContain(codeHash);
+  for (let i = 0; i < 8; i++)
+    expect((await op("redeem", credentials)).error).toBe(403);
+  expect((await op("redeem", credentials)).error).toBe(429);
+  const pendingCode = "c".repeat(64);
+  const other = await op("invite", { label: "Other", codeHash: pendingCode });
+  const replacement = await op("replace", {
+    id: other.id,
+    codeHash: "d".repeat(64),
+  });
+  const alt = { fingerprint: "other", sessionHash: "e".repeat(64) };
+  expect((await op("redeem", { ...alt, codeHash: pendingCode })).error).toBe(
+    403,
+  );
+  await op("redeem", { ...alt, codeHash: "d".repeat(64) });
+  expect((await op("access", alt)).allowed).toBe(true);
+  const inFlight = {
+    ...alt,
+    key: crypto.randomUUID(),
+    settings: {},
+    paths: [],
+    limit: 3,
+    content: { i: 99 },
+  };
+  expect(await op("reserve", inFlight)).toMatchObject({ settings: {} });
+  await op("revoke", { id: replacement.id });
+  expect((await op("access", alt)).allowed).toBe(false);
+  expect((await op("send", inFlight)).error).toBe(403);
+  await op("save", { accepting: false });
+  expect((await op("reserve", { ...inFlight, sessionHash })).error).toBe(423);
+  await op("save", {});
   for (const i of [0, 1, 2]) {
     const args = {
+      sessionHash,
       key: crypto.randomUUID(),
       content: { i, scheduled: i ? null : "2099-01-01T00:00:00Z" },
       paths: [],
@@ -57,7 +138,13 @@ it("isolates owner, deduplicates, serializes claims, expires safely and archives
     await op("send", args);
     expect(await op("send", args)).toEqual({ duplicate: true });
   }
-  expect((await op("reserve", { fingerprint: "a", limit: 3 })).error).toBe(429);
+  expect(
+    (await op("reserve", { sessionHash, fingerprint: "a", limit: 3 })).error,
+  ).toBe(429);
+  await db.exec(
+    "update invitations set expires_at=now()-interval '1 hour' where redeemed_at is not null",
+  );
+  expect((await op("reserve", { sessionHash })).error).toBe(403);
   expect(await op("stats")).toMatchObject({
     available: 2,
     scheduled: 1,

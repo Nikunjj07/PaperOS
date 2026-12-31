@@ -2,7 +2,7 @@
 // Requires production server credentials in the environment, never on the command line.
 import { createClient } from "@supabase/supabase-js";
 import sharp from "sharp";
-import { randomUUID } from "node:crypto";
+import { createHmac, randomInt, randomUUID } from "node:crypto";
 
 const {
   SUPABASE_URL,
@@ -13,7 +13,10 @@ const {
 const origin = process.argv[3];
 if (
   process.argv[2] !== "--live" ||
-  !/^https:\/\/[a-z0-9-]+\.vercel\.app$/.test(origin) ||
+  ![
+    "https://paperos-weld.vercel.app",
+    "https://letters.nikunjkabra.me",
+  ].includes(origin) ||
   !owner
 )
   throw Error(
@@ -32,12 +35,16 @@ function check(ok, label) {
   if (!ok) throw Error(label);
   console.log("PASS:", label);
 }
+let senderCookie = "";
 async function post(action, body = {}) {
   stage = `HTTP ${action}`;
   return fetch(`${origin}/api/${action}`, {
     redirect: "error",
     method: "POST",
-    headers: { "Content-Type": "application/json" },
+    headers: {
+      "Content-Type": "application/json",
+      ...(senderCookie ? { Cookie: senderCookie } : {}),
+    },
     body: JSON.stringify(body),
     signal: AbortSignal.timeout(45000),
   });
@@ -65,7 +72,7 @@ async function main() {
   const prefs = await post("prefs");
   check(
     prefs.ok && (await prefs.json()).accepting === true,
-    "Public intake enabled",
+    "Mailbox accepting invited submissions",
   );
   for (const route of [
     "stats",
@@ -74,6 +81,10 @@ async function main() {
     "archive",
     "save",
     "confirm",
+    "invitations",
+    "invite",
+    "replace",
+    "revoke",
   ]) {
     check((await post(route)).status === 401, `Anonymous ${route} denied`);
   }
@@ -105,6 +116,7 @@ async function main() {
       },
     ],
   };
+  check((await post("send")).status === 403, "Uninvited submissions denied");
   const fixture = await db
     .from("mailboxes")
     .insert({ id, owner_id: owner, slug });
@@ -115,7 +127,32 @@ async function main() {
       .select("id,content,status")
       .in("mailbox", [homeId, id])
       .eq("request_id", key);
+  const invitationId = randomUUID();
   try {
+    const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+    const code = Array.from(
+      { length: 8 },
+      () => chars[randomInt(chars.length)],
+    ).join("");
+    const code_hash = createHmac("sha256", SUPABASE_SECRET_KEY)
+      .update(`paperos:invite:code:${code}`)
+      .digest("hex");
+    const invitation = await db
+      .from("invitations")
+      .insert({
+        id: invitationId,
+        mailbox: homeId,
+        label: "Launch fixture",
+        code_hash,
+      });
+    check(!invitation.error, "Disposable invitation created");
+    const redemption = await post("redeem", { code });
+    senderCookie = redemption.headers.get("set-cookie")?.split(";")[0] ?? "";
+    check(
+      redemption.ok && /^paperos-sender=[a-f0-9]{64}$/.test(senderCookie),
+      "Browser access granted",
+    );
+    check((await post("redeem", { code })).status === 403, "Code reuse denied");
     const sent = await post("send", { key, letter });
     check(
       sent.status === 201,
@@ -179,6 +216,12 @@ async function main() {
       "Released without printing or confirming delivery",
     );
   } finally {
+    senderCookie = "";
+    const revoked = await db
+      .from("invitations")
+      .delete()
+      .eq("mailbox", homeId)
+      .eq("id", invitationId);
     const existing = await rows();
     if (existing.error) throw Error("Could not verify cleanup");
     for (const row of existing.data) {
@@ -206,7 +249,10 @@ async function main() {
       .select("id")
       .single();
     check(
-      !clean.error && gone.data?.id === id && (await rows()).data?.length === 0,
+      !revoked.error &&
+        !clean.error &&
+        gone.data?.id === id &&
+        (await rows()).data?.length === 0,
       "Test rows removed",
     );
   }

@@ -1,5 +1,11 @@
 # Decisions — 2026-12-29
 
+## Invite-only sending
+
+Keep public composition, review and downloads independent of mailbox access. The owner manages individual codes through authenticated routes. Codes use eight random symbols from a 32-character alphabet. Pending codes remain valid until redeemed, replaced or revoked. Each redemption issues a separate 256-bit browser secret in an HttpOnly, SameSite=Strict cookie scoped to /api and Secure on production. Store only HMAC digests with separate purposes using the existing server key. Key rotation invalidates pending codes and browser access; issue replacements. No invitation identifiers, browser secrets or labels on letters. This is bearer access, not identity verification.
+
+Redemption attempts are limited to ten valid-format requests per mailbox/IP per 15 minutes using the existing intake table. Non-Vercel development uses a shared quota. The application checks access before processing mail. PostgreSQL locks the mailbox for redemption, replacement, revocation, upload reservation and final submission; access must still be valid at insertion. Keep `paperos_internal` out of the Supabase Data API exposed schemas. Owner login and sender access are independent.
+
 ## Miniature Comic Strips
 
 Only the server contacts xkcd.com and imgs.xkcd.com. Limit redirects, payload size, decoded pixels and elapsed time. Try three random numbers, then up to two random compact examples if needed. Exclude the previous pick. Screen for aspect ratio, width and dark coverage; senders still judge lettering. The server authenticates the selected PNG and credit together before intake. The private snapshot follows the version-1 letter workflow, so printing never depends on a second xkcd request. No new secrets, schema migration or printer commands.

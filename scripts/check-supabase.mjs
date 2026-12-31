@@ -28,6 +28,8 @@ async function main() {
   check(bucket.data?.public === false, "Private paperos bucket");
   const anonymous = await publicClient.from("mailboxes").select("id").limit(1);
   check(anonymous.error?.code === "42501", "Anonymous mailbox access denied");
+  const invitations = await publicClient.from("invitations").select("id").limit(1);
+  check(invitations.error?.code === "42501", "Anonymous invitation access denied");
   const rows = await server.from("mailboxes").select("owner_id").eq("slug", slug).limit(1);
   check(!rows.error, "Server can read mailbox table");
   if (!owner || !rows.data.length) {
@@ -40,6 +42,10 @@ async function main() {
     box: slug, owner_uid: owner, action: "prefs", args: {},
   });
   check(!result.error && result.data && !result.data.error, "Mailbox preferences accessible");
+  const access = await server.rpc("mail_op", {
+    box: slug, owner_uid: owner, action: "access", args: {},
+  });
+  check(!access.error && access.data?.allowed === false, "Sending locked without an invitation");
 }
 
 main().catch((error) => {

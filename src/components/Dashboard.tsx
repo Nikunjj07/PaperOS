@@ -15,6 +15,7 @@ import { Brand } from "./Header";
 import { Settings } from "./Settings";
 import { Archive } from "./Archive";
 import { MailboxQR } from "./MailboxQR";
+import { Invitations } from "./Invitations";
 import { api } from "@/lib/api";
 import {
   browserRender,
@@ -43,6 +44,7 @@ const upcoming = [
 const tabs = [
   "Applications",
   "Mailbox",
+  "Invitations",
   "Archive",
   "Printer",
   "Settings",
@@ -238,6 +240,7 @@ export default function Dashboard() {
         )}
         {stats && (
           <>
+            {tab === "Invitations" && <Invitations />}
             {tab === "Applications" && (
               <section className="grid sm:grid-cols-2 gap-4">
                 <button className="panel appLink" onClick={() => go("Mailbox")}>

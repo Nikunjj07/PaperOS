@@ -83,7 +83,12 @@ function images(letter: Letter) {
   }
   return refs;
 }
-export async function send(db: Backend, body: unknown, ip: string) {
+export async function send(
+  db: Backend,
+  body: unknown,
+  ip: string,
+  sessionHash: string,
+) {
   const { key, letter } = z
     .strictObject({ key: z.uuid(), letter: submission })
     .parse(body);
@@ -97,6 +102,7 @@ export async function send(db: Backend, body: unknown, ip: string) {
     .update(`${process.env.SUPABASE_SECRET_KEY}:${ip}`)
     .digest("hex");
   const reservation = await db.op("reserve", {
+    sessionHash,
     key,
     paths,
     fingerprint,
@@ -140,7 +146,7 @@ export async function send(db: Backend, body: unknown, ip: string) {
       throw new Problem(503, "Image upload failed. Try sending again.");
     b.image = paths[i];
   }
-  await db.op("send", { key, content: letter, paths, settings });
+  await db.op("send", { key, content: letter, paths, settings, sessionHash });
 }
 export async function hydrate(db: Backend, data: Record<string, unknown>) {
   const content = data.content as Letter;

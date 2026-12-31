@@ -54,8 +54,8 @@ export function Header() {
           look in black and white on my pocket printer.
         </p>
         <p>
-          Sign it or stay anonymous. Send it now or choose a day for it to
-          arrive.
+          Anyone can preview and download. With an invitation code, you can sign
+          it or stay anonymous and send it now or schedule delivery.
         </p>
         <p>
           I’ll see a count in my mailbox. When I press print, I’ll discover your

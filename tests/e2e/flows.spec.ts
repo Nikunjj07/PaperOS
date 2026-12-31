@@ -223,6 +223,9 @@ test("random comics preserve notes and the last good pick when shuffling fails",
   await page.route("**/api/send", (route) =>
     route.fulfill({ status: 201, json: {} }),
   );
+  await page.route("**/api/access", (route) =>
+    route.fulfill({ json: { allowed: true } }),
+  );
   await page.goto("/");
   await page.getByRole("link", { name: /Miniature Comic Strips/ }).click();
   await expect(page.getByText("Review comic")).toBeDisabled();
@@ -387,6 +390,86 @@ function fakeBluetooth() {
     value: { getCharacteristic: (n: number) => n.toString(16) },
   });
 }
+test("public downloads, private invitations and immediate revocation", async ({
+  page,
+  browser,
+}, info) => {
+  await page.setViewportSize({ width: 360, height: 820 });
+  const guest = await browser.newPage({
+    viewport: { width: 360, height: 820 },
+    baseURL: "http://127.0.0.1:3111",
+  });
+  for (const name of ["invite", "invitations", "revoke", "replace"]) {
+    expect(
+      (await guest.request.post("/api/" + name, { data: {} })).status(),
+    ).toBe(401);
+  }
+  await guest.goto("/send/letter");
+  await guest.getByLabel("Your message").fill("Private note");
+  await guest.getByText("Review letter").click();
+  await expect(guest.getByLabel("Invitation code")).toBeVisible();
+  await expect(guest.getByRole("button", { name: "Send letter" })).toHaveCount(
+    0,
+  );
+  expect((await loadImage(await download(guest, "Download PNG"))).width).toBe(
+    384,
+  );
+  await guest.screenshot({
+    path: info.outputPath("invite-review.png"),
+    fullPage: true,
+  });
+  await page.goto("/login");
+  await page.getByLabel("Email").fill("owner@example.org");
+  await page.getByLabel("Password").fill("fixture");
+  await page.getByRole("button", { name: "Sign in" }).click();
+  await page.getByRole("button", { name: "Invitations", exact: true }).click();
+  await page.getByLabel("Private label").fill("Test friend");
+  await page.getByRole("button", { name: "Generate code" }).click();
+  const code = await page.locator("output").innerText();
+  await page.getByText("Done", { exact: true }).click();
+  await expect(page.getByText("Pending", { exact: true })).toBeVisible();
+  await guest.getByLabel("Invitation code").fill(code.toLowerCase());
+  await guest.getByText("Unlock sending").click();
+  const sendButton = guest.getByRole("button", { name: "Send letter" });
+  await expect(sendButton).toBeVisible();
+  expect(
+    (await guest.context().cookies()).some(
+      (c) =>
+        c.name === "paperos-sender" && c.httpOnly && c.sameSite === "Strict",
+    ),
+  ).toBe(true);
+  expect(
+    (await page.request.post("/api/redeem", { data: { code } })).status(),
+  ).toBe(403);
+  expect(
+    (await guest.request.post("/api/invitations", { data: {} })).status(),
+  ).toBe(401);
+  await page.getByText("Refresh invitations").click();
+  await expect(page.getByText("Redeemed", { exact: true })).toBeVisible();
+  await page.screenshot({
+    path: info.outputPath("invitations.png"),
+    fullPage: true,
+  });
+  for (const p of [page, guest])
+    expect(
+      await p.evaluate(() => document.documentElement.scrollWidth),
+    ).toBeLessThanOrEqual(360);
+  page.on("dialog", (d) => d.accept());
+  await page.getByText("Replace", { exact: true }).click();
+  const replacement = await page.locator("output").innerText();
+  await page.getByText("Done", { exact: true }).click();
+  await sendButton.click();
+  await expect(guest.getByLabel("Invitation code")).toBeVisible();
+  await guest.getByLabel("Invitation code").fill(replacement);
+  await guest.getByText("Unlock sending").click();
+  await expect(sendButton).toBeVisible();
+  await page.getByText("Revoke", { exact: true }).click();
+  await expect(page.getByText("Revoked", { exact: true })).toHaveCount(2);
+  expect((await guest.request.post("/api/send", { data: {} })).status()).toBe(
+    403,
+  );
+  await guest.close();
+});
 async function send(page: Page) {
   await page.getByRole("button", { name: "Review letter" }).click();
   await page.getByRole("button", { name: "Back to editing" }).click();
@@ -408,7 +491,7 @@ test("all formats, restricted owner, BLE interruption, retry, physical confirmat
     401,
   );
   expect((await page.request.post("/api/send", { data: {} })).status()).toBe(
-    400,
+    403,
   );
   await page.getByLabel("Email").fill("other@example.org");
   await page.getByLabel("Password").fill("fixture");
@@ -434,6 +517,12 @@ test("all formats, restricted owner, BLE interruption, retry, physical confirmat
   ).toBe(new URL("/", page.url()).href);
   await page.getByText("Hide mailbox QR").click();
   const sender = await context.newPage();
+  const { code } = await (
+    await page.request.post("/api/invite", { data: { label: "Flow fixture" } })
+  ).json();
+  expect(
+    (await sender.request.post("/api/redeem", { data: { code } })).ok(),
+  ).toBe(true);
   sender.on("pageerror", (e) => errors.push(e.message));
   const photo = createCanvas(300, 250);
   const c = photo.getContext("2d");

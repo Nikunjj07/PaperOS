@@ -1,3 +1,11 @@
+export class ApiError extends Error {
+  constructor(
+    public status: number,
+    message: string,
+  ) {
+    super(message);
+  }
+}
 export async function api<T = unknown>(
   action: string,
   body: object = {},
@@ -11,6 +19,7 @@ export async function api<T = unknown>(
   const data = await response.json().catch(() => {
     throw Error("Mailbox unreachable. Please try again.");
   });
-  if (!response.ok) throw Error(data.error ?? "Request failed.");
+  if (!response.ok)
+    throw new ApiError(response.status, data.error ?? "Request failed.");
   return data;
 }

@@ -37,6 +37,10 @@ export function MailboxQR() {
             alt="QR code for the public sending page"
           />
           <small className="break-all">{url}</small>
+          <small>
+            This QR opens the public site. Share an invitation code separately
+            for sending.
+          </small>
           <div className="row justify-center">
             <button onClick={() => download(code, "paperos-mailbox.png")}>
               Download QR

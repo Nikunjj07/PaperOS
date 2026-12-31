@@ -17,6 +17,7 @@ create table storage.buckets(id text,name text,public boolean,file_size_limit in
 insert into auth.users values('${uid}');` +
     readFileSync("supabase/migrations/001_mail.sql", "utf8") +
     readFileSync("supabase/migrations/20261231020000_archive_favourites.sql", "utf8") +
+    readFileSync("supabase/migrations/20261231130000_invite_sending.sql", "utf8") +
     `
 insert into mailboxes(slug,owner_id) values('home','${uid}');`,
 );

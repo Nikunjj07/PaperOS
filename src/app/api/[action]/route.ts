@@ -7,6 +7,13 @@ import { preferences, defaults } from "@/lib/letters";
 import { lookupTrack } from "@/lib/spotify-server";
 import { trackIdPattern } from "@/lib/spotify";
 import { randomComic } from "@/lib/comics";
+import {
+  senderCookie,
+  issueCode,
+  newSession,
+  invitationCode,
+  digest,
+} from "@/lib/invitations";
 const reply = (data: unknown, status = 200) =>
   NextResponse.json(data, {
     status,
@@ -41,6 +48,11 @@ export async function POST(
     if (req.headers.get("sec-fetch-site") === "cross-site")
       throw new Problem(403, "Open PaperOS directly.");
     const { action } = await params;
+    const token = req.cookies.get(senderCookie)?.value;
+    const sessionHash =
+      token && /^[a-f0-9]{64}$/.test(token) ? digest("session", token) : null;
+    if (action === "send" && !sessionHash)
+      throw new Problem(403, "Unlock sending with an invitation code.");
     const body = await read(req, action === "send" ? 3900000 : 4096);
     if (action === "comic") {
       const { previous } = z
@@ -100,20 +112,70 @@ export async function POST(
       return reply(
         preferences.parse({ ...defaults, ...(await db.op("prefs")) }),
       );
-    if (action === "send") {
-      await send(
-        db,
-        body,
-        process.env.VERCEL
-          ? (req.headers.get("x-vercel-forwarded-for") ??
-              req.headers.get("x-forwarded-for") ??
-              "unknown")
-          : "local",
+    const ip = process.env.VERCEL
+      ? (
+          req.headers.get("x-vercel-forwarded-for") ??
+          req.headers.get("x-forwarded-for") ??
+          "unknown"
+        )
+          .split(",")[0]
+          .trim()
+      : "local";
+    if (action === "access") {
+      return reply(
+        sessionHash
+          ? await db.op("access", { sessionHash })
+          : { allowed: false },
       );
+    }
+    if (action === "redeem") {
+      const result = z.strictObject({ code: invitationCode }).safeParse(body);
+      if (!result.success)
+        throw new Problem(400, "Enter your eight-character invitation code.");
+      const session = newSession();
+      await db.op("redeem", {
+        codeHash: digest("code", result.data.code),
+        fingerprint: digest("attempt", ip),
+        sessionHash: session.sessionHash,
+      });
+      jar.set(senderCookie, session.token, {
+        httpOnly: true,
+        sameSite: "strict",
+        secure: req.nextUrl.protocol === "https:" || !!process.env.VERCEL,
+        path: "/api",
+        maxAge: 365 * 86400,
+      });
+      return reply({});
+    }
+    if (action === "send") {
+      if (!sessionHash || !(await db.op("access", { sessionHash })).allowed)
+        throw new Problem(
+          403,
+          "Sending access ended. Enter a new invitation code.",
+        );
+      await send(db, body, ip, sessionHash);
       return reply({}, 201);
     }
     if (!(await authorized(db)))
       throw new Problem(401, "Session expired. Sign in again.");
+    if (action === "invite" || action === "replace") {
+      const args = (
+        action === "invite"
+          ? z.strictObject({ label: z.string().trim().min(1).max(60) })
+          : z.strictObject({ id: z.uuid() })
+      ).parse(body);
+      const { code, codeHash } = issueCode();
+      const { id } = await db.op(action, { ...args, codeHash });
+      return reply({ id, code });
+    }
+    if (action === "invitations" || action === "revoke") {
+      const args = (
+        action === "revoke"
+          ? z.strictObject({ id: z.uuid() })
+          : z.strictObject({})
+      ).parse(body);
+      return reply(await db.op(action, args));
+    }
     const name = z
       .enum([
         "save",

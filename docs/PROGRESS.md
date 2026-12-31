@@ -1,5 +1,9 @@
 # Progress
 
+## Invite-only sending
+
+Added single-use sender codes and a separate remembered browser session, private owner management, rate limits, replacement and revocation. All 41 unit tests, nine browser scenarios, typecheck, lint, dependency audit and production build passed locally. Separate browser contexts verified public download, single redemption, replacement and immediate revocation. Hosted migration and publication pending approval. Printer code unchanged.
+
 ## Miniature Comic Strips
 
 Production build, lint, typecheck and dependency audit passed. Seven browser scenarios passed initially. After scoping the Shuffle error assertion to the main content, both the comic scenario and six-width responsive check passed on the rebuilt mobile layout.

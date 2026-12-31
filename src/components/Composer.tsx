@@ -24,7 +24,8 @@ import {
   type Format,
   type Preferences,
 } from "@/lib/letters";
-import { api } from "@/lib/api";
+import { api, ApiError } from "@/lib/api";
+import { SendingAccess } from "./SendingAccess";
 import { lengthMM, feed, stationeryStyles, borderStyles } from "@/lib/render";
 import { Downloads } from "./Downloads";
 function until(value: string) {
@@ -112,6 +113,7 @@ export default function Composer({
     key = useRef(""),
     sending = useRef(false);
   const [height, measure] = useState(0);
+  const [accessCheck, recheck] = useState(0);
   const surprise = letter.format === "Surprise";
   useEffect(() => {
     api<Preferences>("prefs")
@@ -188,6 +190,7 @@ export default function Composer({
       done(true);
       window.scrollTo(0, 0);
     } catch (e) {
+      if (e instanceof ApiError && e.status === 403) recheck((v) => v + 1);
       warn(e instanceof Error ? e.message : "Could not send. Try again.");
     } finally {
       sending.current = false;
@@ -514,20 +517,31 @@ export default function Composer({
                 {previewError || problem}
               </p>
             )}
-            <button
-              className="primary"
-              disabled={
-                busy ||
-                picking ||
-                (comic !== null && !comic.image) ||
-                !height ||
-                !prefs.accepting
-              }
-              onClick={submit}
-            >
-              <Send size={17} />
-              {busy ? "Sending…" : review ? `Send ${item}` : `Review ${item}`}
-            </button>
+            {review ? (
+              prefs.accepting && (
+                <SendingAccess key={accessCheck}>
+                  <button
+                    className="primary"
+                    disabled={busy || !height}
+                    onClick={submit}
+                  >
+                    <Send size={17} />
+                    {busy ? "Sending…" : `Send ${item}`}
+                  </button>
+                </SendingAccess>
+              )
+            ) : (
+              <button
+                className="primary"
+                disabled={
+                  busy || picking || (comic !== null && !comic.image) || !height
+                }
+                onClick={submit}
+              >
+                <Send size={17} />
+                {`Review ${item}`}
+              </button>
+            )}
           </section>
           <aside className="stack preview">
             <span className="label">

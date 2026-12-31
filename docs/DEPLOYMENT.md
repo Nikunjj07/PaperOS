@@ -1,5 +1,7 @@
 # Deployment
-Production: https://letters.nikunjkabra.me (Vercel project `paperos`, Next.js, Node 24, pnpm, CLI deployment). Fallback: https://paperos-weld.vercel.app. Public intake is at `/`; `/dashboard` requires owner sign-in on each hostname. [Mailbox QR](paperos-mailbox-qr.png) points to the custom URL. Namecheap hosts DNS; only `letters` uses the Vercel CNAME. Keep the portfolio's apex, www and nameservers unchanged.
+Production: https://letters.nikunjkabra.me (Vercel project `paperos`, Next.js, Node 24, pnpm, CLI deployment). Fallback: https://paperos-weld.vercel.app. Public creation is at `/`; `/dashboard` requires owner sign-in on each hostname. [Mailbox QR](paperos-mailbox-qr.png) points to the custom URL. Namecheap hosts DNS; only `letters` uses the Vercel CNAME. Keep the portfolio's apex, www and nameservers unchanged.
+
+Invitation rollout: after 001 and favourites, apply `20261231130000_invite_sending.sql` before publishing this app. Verify the linked project and dry run first. The migration blocks all older clients from submitting immediately; coordinate it with the app release. Keep `paperos_internal` unexposed. Rolling back just the app leaves sending disabled. No additional environment variables. On the canonical domain, sign in → Invitations → Generate code. Test in a separate browser using that same domain. Keep the server key stable; rotating it requires replacement invitations.
 
 Six variables are Vercel Production secrets. The Vercel CLI can deploy explicitly; no Git auto-deploy was enabled. The first CLI deployment went directly to production. Keep production secrets out of preview builds and source uploads.
 

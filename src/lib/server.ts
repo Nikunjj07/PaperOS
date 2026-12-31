@@ -62,6 +62,19 @@ export function backend() {
         "Mailbox unreachable. Check the connection and mailbox setup.",
       );
     if (data.error) {
+      if (action === "redeem") {
+        if (data.error === 429)
+          throw new Problem(429, "Too many attempts. Try again in 15 minutes.");
+        throw new Problem(
+          403,
+          "Invalid or already used code. Check it or ask for a new one.",
+        );
+      }
+      if (data.error === 403 && (action === "reserve" || action === "send"))
+        throw new Problem(
+          403,
+          "Sending access ended. Enter a new invitation code.",
+        );
       const messages: Record<number, string> = {
         403: "Mailbox unavailable.",
         404: "No letter available.",

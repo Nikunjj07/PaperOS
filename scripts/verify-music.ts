@@ -5,6 +5,7 @@ import sharp from "sharp";
 import { backend, Problem } from "../src/lib/server";
 import { send, hydrate } from "../src/lib/media";
 import { randomComic } from "../src/lib/comics";
+import { issueCode, newSession } from "../src/lib/invitations";
 import { draft, fresh, skyDefaults, skyTemplates } from "../src/lib/letters";
 
 let stage = "configuration";
@@ -116,8 +117,17 @@ async function verify() {
     .insert({ id, slug, owner_id: owner });
   check(!box.error, "Isolated hosted mailbox created");
   try {
-    await send(isolated, body, key);
-    await send(isolated, body, key);
+    const { codeHash } = issueCode(),
+      { sessionHash } = newSession();
+    const invitation = await db.op("invite", { label: "Fixture", codeHash });
+    await db.op("redeem", { codeHash, sessionHash, fingerprint: key });
+    await send(isolated, body, key, sessionHash);
+    await send(isolated, body, key, sessionHash);
+    await db.op("revoke", { id: invitation.id });
+    check(
+      (await db.op("access", { sessionHash })).allowed === false,
+      "Invitation revoked",
+    );
     const stats = await db.op("stats");
     check(
       stats.scheduled === 1 &&
@@ -242,7 +252,7 @@ async function verify() {
     const intake = await client
       .from("intake")
       .delete()
-      .eq("fingerprint", fingerprint);
+      .in("fingerprint", [fingerprint, `invite:${id}:${key}`]);
     const rows = await client
       .from("letters")
       .delete()
