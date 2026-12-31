@@ -8,7 +8,7 @@ Added random xkcd picks, shuffle, optional hover text, a note, mobile artwork an
 
 ## Homepage
 
-Removed the standalone Photograph, Music and Time Capsule cards. Letter, Doodle, Postcard and Surprise now use numbers 01–04, with a two-column layout on tablets and phones. The responsive test checks all four cards and four dedicated app titles at six widths.
+Grouped eight illustrated links under Letters & postcards and Paper keepsakes. Removed card numbers and arrows. The homepage uses two columns on phones and tablets and four on desktop. The responsive test checks both groups, artwork, titles and row counts at six widths. Existing sending URLs remain unchanged.
 
 ## Mailbox and stationery
 

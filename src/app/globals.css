@@ -151,8 +151,7 @@ header {
 .brand svg,
 em,
 .label,
-footer,
-.arrow {
+footer {
   color: var(--red);
 }
 nav {
@@ -197,8 +196,7 @@ nav {
   opacity: 0.78;
   transform: rotate(-4deg);
 }
-.label,
-.num {
+.label {
   font:
     600 12px/1.4 "Courier Prime",
     monospace;
@@ -208,7 +206,15 @@ nav {
 .choose {
   display: flex;
   gap: 16px;
-  margin-bottom: 23px;
+  margin-bottom: 16px;
+}
+.home section + section {
+  margin-top: 30px;
+}
+.choose i {
+  width: min(12vw, 132px);
+  height: 0;
+  border-top: 1px dashed #bfa78e;
 }
 i {
   width: 56px;
@@ -216,10 +222,9 @@ i {
   background: #cbb7a1;
 }
 .cards {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 20px;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 18px;
 }
 .card,
 .panel {
@@ -231,13 +236,33 @@ i {
     0 6px 16px #754a1610;
 }
 .card {
-  width: calc(25% - 15px);
   position: relative;
-  padding: 24px 15px 25px;
+  padding: 20px 13px 22px;
+  border-radius: 8px;
+  background:
+    radial-gradient(ellipse 65% 56% at 50% 27%, var(--wash), transparent),
+    var(--paper);
+  --wash: #fae7d4;
   transition:
     transform 0.18s,
     box-shadow 0.18s,
     border-color 0.18s;
+}
+.card:nth-child(2) {
+  --wash: #f8edcc;
+}
+.card:nth-child(3) {
+  --wash: #dfecee;
+}
+.card:nth-child(4) {
+  --wash: #f7dfd4;
+}
+.card::before {
+  content: "";
+  position: absolute;
+  inset: 6px;
+  border: 1px dashed #d7c6ae;
+  border-radius: 4px;
 }
 .card:hover,
 .card:focus-visible {
@@ -248,43 +273,30 @@ i {
 .card:active {
   transform: scale(0.98);
 }
-.num,
-.arrow {
-  position: absolute;
-  top: 17px;
-}
-.num {
-  left: 18px;
-  color: #907963;
-  letter-spacing: 1px;
-  font-size: 13px;
-  font-weight: 400;
-}
-.arrow {
-  right: 15px;
-  top: 13px;
-  border: 1px solid #e2d6c7;
-  border-radius: 50%;
-  padding: 5px;
-}
-.card:hover .arrow {
-  color: white;
-  background: var(--red);
+.card:is(:hover, :focus-visible) h2 {
+  color: var(--red);
 }
 .art {
-  width: 64%;
-  height: clamp(90px, 10.8vh, 116px);
-  margin: 0 auto 13px;
+  width: 80%;
+  height: clamp(90px, 11vh, 116px);
+  margin: 0 auto 9px;
 }
 .card h2 {
-  font-size: clamp(23px, 2vw, 28px);
+  font-size: clamp(19px, 1.78vw, 22px);
+  text-wrap: balance;
+}
+@media (max-width: 560px), (min-width: 851px) and (max-width: 1010px) {
+  .home section + section h2 {
+    max-width: 7em;
+    margin-inline: auto;
+  }
 }
 .card p {
   color: #696155;
-  font-size: 15px;
+  font-size: 14px;
   line-height: 1.45;
-  max-width: 195px;
-  margin: 8px auto 0;
+  max-width: 210px;
+  margin: 6px auto 0;
   text-wrap: balance;
 }
 footer {
@@ -385,7 +397,6 @@ hr {
     gap: 14px;
   }
   .card {
-    width: calc(25% - 11px);
     padding-inline: 10px;
   }
   .plane {
@@ -399,9 +410,7 @@ hr {
   .cards {
     max-width: 660px;
     margin: auto;
-  }
-  .card {
-    width: calc(50% - 7px);
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
   .art {
     height: 86px;
@@ -476,8 +485,7 @@ hr {
     gap: 12px;
   }
   .card {
-    width: calc(50% - 6px);
-    padding: 22px 8px 18px;
+    padding: 14px 12px 17px;
   }
   .art {
     height: 76px;
@@ -485,25 +493,14 @@ hr {
     width: 75%;
   }
   .card h2 {
-    font-size: 22px;
+    font-size: 20px;
   }
   .card p {
     font-size: 13px;
     margin-top: 6px;
   }
-  .num {
-    left: 11px;
-    top: 12px;
-    font-size: 11px;
-  }
-  .arrow {
-    right: 8px;
-    top: 8px;
-    padding: 3px;
-  }
-  .arrow svg {
-    width: 13px;
-    height: 13px;
+  .home section + section {
+    margin-top: 24px;
   }
   .panel {
     padding: 18px;
@@ -523,7 +520,7 @@ hr {
     font-size: 21px;
   }
   .card h2 {
-    font-size: 20px;
+    font-size: 18px;
   }
   .hero p {
     font-size: 14px;

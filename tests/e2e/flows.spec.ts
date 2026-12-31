@@ -236,7 +236,9 @@ test("random comics preserve notes and the last good pick when shuffling fails",
   await page.getByText("Shuffle", { exact: true }).click();
   await expect(page.getByText("#2 · Example")).toBeVisible();
   await page.getByText("Shuffle", { exact: true }).click();
-  await expect(page.getByRole("main").getByRole("alert")).toHaveText("Try again");
+  await expect(page.getByRole("main").getByRole("alert")).toHaveText(
+    "Try again",
+  );
   expect(previous).toEqual([0, 1, 2]);
   await page.getByText("Review comic").click();
   await expect(page.locator(".slip canvas")).toBeVisible();
@@ -289,12 +291,20 @@ test("responsive postal forms", async ({ page }, info) => {
           "Pocket Planetarium",
           "Miniature Comic Strips",
         ]);
-        await expect(page.locator(".card .num")).toHaveText([
-          "01",
-          "02",
-          "03",
-          "04",
+        await expect(page.locator(".home .choose")).toHaveText([
+          "Letters & postcards",
+          "Paper keepsakes",
         ]);
+        await expect(page.locator(".card .art")).toHaveCount(8);
+        await expect(page.locator(".card .num, .card .arrow")).toHaveCount(0);
+        for (const group of await page.locator(".cards").all()) {
+          const tops = await group
+            .locator(".card")
+            .evaluateAll((cards) =>
+              cards.map((card) => card.getBoundingClientRect().top),
+            );
+          expect(new Set(tops).size).toBe(width > 850 ? 1 : 2);
+        }
         await page.screenshot({
           path: info.outputPath(`home-${width}.png`),
           fullPage: true,

@@ -1,5 +1,5 @@
 # Acceptance plan
-- [x] Keep four illustrated format cards and dedicated app links on the homepage, preserving old sending URLs.
+- [x] Group eight illustrated homepage cards in two collections, preserving all sending URLs.
 - [x] Add random xkcd strips with optional hover text and note; verify hosted private archive retrieval.
 - [ ] Check comic lettering on paper with the owner.
 - [x] Add selectable light and dark star charts, miniature planets and illustrated lunar terrain; regenerate the thermal proof.

@@ -1,20 +1,44 @@
 import Link from "next/link";
-import {
-  ArrowUpRight,
-  Heart,
-  Disc3,
-  MapPinned,
-  Orbit,
-  PanelsTopLeft,
-} from "lucide-react";
+import { Heart } from "lucide-react";
 import { Header } from "@/components/Header";
 import { Art, Postmarks } from "@/components/Art";
-const cards = [
-  ["Letter", "Write something you’d like me to read.", 0],
-  ["Doodle", "Draw me something, anything.", 2],
-  ["Postcard", "Send a little piece of where you are.", 3],
-  ["Surprise", "Mix and match everything together.", 6],
+
+const collections = [
+  {
+    name: "Letters & postcards",
+    cards: [
+      ["Letter", "/send/letter", 0, "Write me a few lines."],
+      ["Doodle", "/send/doodle", 2, "Draw something by hand."],
+      ["Postcard", "/send/postcard", 3, "Send a photo and a note."],
+      ["Surprise", "/send/surprise", 6, "Mix notes, photos and songs."],
+    ],
+  },
+  {
+    name: "Paper keepsakes",
+    cards: [
+      ["Music Memories", "/music-memories", 4, "Share a song and its story."],
+      [
+        "Location Souvenirs",
+        "/location-souvenirs",
+        7,
+        "Map a place you remember.",
+      ],
+      [
+        "Pocket Planetarium",
+        "/pocket-planetarium",
+        8,
+        "Capture a moment in the sky.",
+      ],
+      [
+        "Miniature Comic Strips",
+        "/miniature-comics",
+        9,
+        "Pick a random xkcd comic.",
+      ],
+    ],
+  },
 ] as const;
+
 export default function Home() {
   return (
     <>
@@ -27,75 +51,24 @@ export default function Home() {
           </h1>
           <p>Send me something. I’ll discover it on paper.</p>
         </div>
-        <div className="label choose">
-          <i />
-          Choose a format
-          <i />
-        </div>
-        <div className="cards">
-          {cards.map(([title, desc, art], id) => (
-            <Link
-              href={"/send/" + title.toLowerCase().replace(" ", "-")}
-              key={title}
-              className="card"
-            >
-              <span className="num">0{id + 1}</span>
-              <span className="arrow">
-                <ArrowUpRight size={17} />
-              </span>
-              <Art id={art} />
-              <h2>{title}</h2>
-              <p>{desc}</p>
-            </Link>
-          ))}
-        </div>
-        <Link
-          href="/music-memories"
-          className="panel flex items-center gap-4 mt-6"
-        >
-          <Disc3 size={44} className="shrink-0 text-[var(--red)]" />
-          <div className="flex-1">
-            <h2>Music Memories</h2>
-            <p>Turn a song, its cover and a memory into a printed receipt.</p>
-          </div>
-          <ArrowUpRight className="shrink-0" />
-        </Link>
-        <Link
-          href="/location-souvenirs"
-          className="panel flex items-center gap-4 mt-4"
-        >
-          <MapPinned size={44} className="shrink-0 text-[var(--red)]" />
-          <div className="flex-1">
-            <h2>Location Souvenirs</h2>
-            <p>Send a street map, a miniature poster or a photo postcard.</p>
-          </div>
-          <ArrowUpRight className="shrink-0" />
-        </Link>
-        <Link
-          href="/pocket-planetarium"
-          className="panel flex items-center gap-4 mt-4"
-        >
-          <Orbit size={44} className="shrink-0 text-[var(--red)]" />
-          <div className="flex-1">
-            <h2>Pocket Planetarium</h2>
-            <p>
-              Keep a star map, a Moon phase or the planets from a special
-              moment.
-            </p>
-          </div>
-          <ArrowUpRight className="shrink-0" />
-        </Link>
-        <Link
-          href="/miniature-comics"
-          className="panel flex items-center gap-4 mt-4"
-        >
-          <PanelsTopLeft size={44} className="shrink-0 text-[var(--red)]" />
-          <div className="flex-1">
-            <h2>Miniature Comic Strips</h2>
-            <p>Pick a random xkcd comic and send it with a note.</p>
-          </div>
-          <ArrowUpRight className="shrink-0" />
-        </Link>
+        {collections.map(({ name, cards }) => (
+          <section key={name} aria-label={name}>
+            <div className="label choose">
+              <i />
+              {name}
+              <i />
+            </div>
+            <div className="cards">
+              {cards.map(([title, href, art, description]) => (
+                <Link key={href} href={href} className="card">
+                  <Art id={art} />
+                  <h2>{title}</h2>
+                  <p>{description}</p>
+                </Link>
+              ))}
+            </div>
+          </section>
+        ))}
         <footer>
           <i />
           <Heart size={15} fill="currentColor" />

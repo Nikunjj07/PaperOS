@@ -248,6 +248,112 @@ export function Art({ id }: { id: number }) {
           <path d="M34 79l-8 1m6-7-6-4m108-28 7-6M42 15l-4-5" />
         </>
       )}
+      {id === 7 && (
+        <>
+          <g transform="rotate(-7 80 60)">
+            <path
+              d="M26 30l36 9 36-10 36 10v58l-36-10-36 10-36-9Z"
+              fill={cream}
+            />
+            <path d="M62 39l36-10v58L62 97Z" fill="#e7d4aa" stroke="none" />
+            <path
+              d="M27 34l28 7-5 13-23 4ZM100 63l33 8v24l-33-9Z"
+              fill="#a5bc91"
+              stroke="none"
+            />
+            <path
+              d="M27 78Q53 57 67 69T103 55T133 50"
+              stroke={blue}
+              strokeWidth="7"
+            />
+            <path
+              d="M62 39v58m36-68v58M34 43l17 42m65-47-9 46"
+              strokeWidth="1.2"
+            />
+            <path
+              d="M40 73Q25 56 60 60T85 76T110 55"
+              strokeDasharray="3 5"
+              strokeWidth="2.4"
+            />
+            <path d="M36 70l9 9m0-9-9 9" stroke={red} strokeWidth="3" />
+          </g>
+          <path
+            d="M105 57Q86 36 86 26a19 19 0 1 1 38 0q0 10-19 31Z"
+            fill={red}
+          />
+          <circle cx="105" cy="26" r="8" fill={cream} />
+          <path d="M92 24q1-8 9-11" stroke={cream} />
+          <Star x={46} y={21} />
+          <Star x={141} y={21} s={0.7} />
+        </>
+      )}
+      {id === 8 && (
+        <>
+          <g transform="rotate(-23 48 28)">
+            <circle cx="48" cy="28" r="15" fill={gold} />
+            <path d="M36 20q11 5 24 1m-23 16q12-3 22 0" stroke="#b9743b" />
+            <path
+              d="M34 23c-34 3-8 13 14 13s49-10 14-13l1 4q12 2-15 4-29-2-15-4Z"
+              fill={cream}
+            />
+          </g>
+          <path d="M79 52L49 98h7l24-35 23 35h7L83 52Z" fill="#ca915b" />
+          <path d="M80 61v36m-16-17h32" strokeWidth="3" />
+          <g transform="rotate(-27 80 48)">
+            <path d="M23 44h44v10H23z" fill={gold} />
+            <path d="M39 40h44v18H39Z" fill={blue} />
+            <path d="M60 37l66-5v34l-66-5Z" fill="#516774" />
+            <path
+              d="M62 37h7v24h-7ZM114 33h9v32h-9ZM20 41h7v16h-7Z"
+              fill={gold}
+            />
+            <ellipse cx="126" cy="49" rx="7" ry="17" fill="#abcfd0" />
+            <path d="M124 41l2 8M76 41l29-2" stroke={cream} />
+          </g>
+          <circle cx="80" cy="58" r="7" fill={gold} />
+          <circle cx="80" cy="58" r="2" fill={ink} />
+          <Star x={87} y={16} />
+          <Star x={132} y={65} />
+          <Star x={26} y={51} s={0.65} />
+        </>
+      )}
+      {id === 9 && (
+        <>
+          <g transform="rotate(-6 80 63)">
+            <path
+              d="M25 34q27-5 55 6 27-11 55-6v64q-27-6-55 2-26-8-55-2Z"
+              fill={red}
+            />
+            <path
+              d="M29 26q29-5 51 9 24-14 51-9v66q-25-5-51 6-25-11-51-6Z"
+              fill={cream}
+            />
+            <path
+              d="M80 35v63M35 33q22-2 39 6v20l-39-4ZM86 67l39-5v23l-39 5Z"
+              fill={blue}
+            />
+            <path d="M35 60l39 4v25l-39-4Z" fill={gold} />
+            <path d="M42 85l9-11 6 4 9-9 8 7v13Z" fill={green} />
+            <path d="M87 41l37-6v21l-37 5Z" fill="#e19a78" />
+            <path
+              d="M39 40l12 7m-13 1 15 2m42 23 20 9m-12-12 18 6"
+              strokeWidth="1.4"
+            />
+          </g>
+          <path
+            d="M65 32C42 11 79 2 100 9c27 9 14 30-10 30l-14 11 1-12q-7-1-12-6Z"
+            fill="white"
+          />
+          {[76, 87, 98].map((x) => (
+            <circle key={x} cx={x} cy="23" r="2" fill={ink} />
+          ))}
+          <g transform="translate(110 70) rotate(-8) scale(.85)">
+            <Heart />
+          </g>
+          <Star x={21} y={22} />
+          <Star x={140} y={49} />
+        </>
+      )}
     </svg>
   );
 }
