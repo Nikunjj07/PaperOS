@@ -5,6 +5,7 @@ export class Problem extends Error {
   constructor(
     public status: number,
     message: string,
+    public retryAfter?: number,
   ) {
     super(message);
   }
@@ -75,6 +76,20 @@ export function backend() {
           403,
           "Sending access ended. Enter a new invitation code.",
         );
+      if (data.error === 429) {
+        const limits: Record<string, string> = {
+          daily:
+            "You’ve reached your daily letter limit. Try again after midnight IST.",
+          weekly:
+            "You’ve reached your weekly letter limit. Your allowance resets on Monday at midnight IST.",
+          total:
+            "You’ve used all the letters on this invitation. Ask the mailbox owner for more.",
+          mailbox:
+            "This mailbox has reached its daily limit. Try again after midnight IST.",
+        };
+        if (Object.hasOwn(limits, data.reason))
+          throw new Problem(429, limits[data.reason], data.retryAfter);
+      }
       const messages: Record<number, string> = {
         403: "Mailbox unavailable.",
         404: "No letter available.",

@@ -123,6 +123,33 @@ async function verify() {
     await db.op("redeem", { codeHash, sessionHash, fingerprint: key });
     await send(isolated, body, key, sessionHash);
     await send(isolated, body, key, sessionHash);
+    const probe = {
+      key: randomUUID(),
+      sessionHash,
+      paths: [],
+      fingerprint,
+      limit: db.limit,
+    };
+    const blocked = () =>
+      db
+        .op("reserve", probe)
+        .catch((e: unknown) =>
+          e instanceof Problem && e.status === 429 ? e.retryAfter : undefined,
+        );
+    check(
+      !!(await db.op("reserve", probe)).settings,
+      "Back-to-back submissions allowed",
+    );
+    await db.op("limits", {
+      id: invitation.id,
+      dailyLimit: null,
+      weeklyLimit: 1,
+      totalLimit: null,
+    });
+    check(
+      typeof (await blocked()) === "number",
+      "Updated weekly cap preserves usage",
+    );
     await db.op("revoke", { id: invitation.id });
     check(
       (await db.op("access", { sessionHash })).allowed === false,

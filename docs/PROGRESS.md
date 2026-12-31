@@ -1,5 +1,11 @@
 # Progress
 
+## Sending limits
+
+Removed the wait between sends. Added six presets and optional daily, weekly and lifetime limits to invitation creation and editing. The default remains three letters per day; the shared mailbox cap is 20 per IST day. No hosted migration, deployment or physical print for this change. Printer code unchanged.
+
+Local verification: 42 unit tests, all nine browser scenarios, production build, lint, type checking, formatting and the production dependency audit passed. Browser tests verified presets, edits, replacement, back-to-back sends, daily, weekly and lifetime errors, and continued downloads. A separate PGlite clock simulation with the database in Los Angeles verified exact retry times across midnight IST, the Monday weekly reset and a lifetime cap that persisted the following week. Checked custom fields in Chrome at 320, 390, 768 and 1280 px using a sample invitation.
+
 ## Invite-only sending
 
 Added single-use sender codes and a separate remembered browser session, private owner management, rate limits, replacement and revocation. All 41 unit tests, nine browser scenarios, typecheck, lint, dependency audit and production build passed locally. Separate browser contexts verified public download, single redemption, replacement and immediate revocation. Printer code unchanged.

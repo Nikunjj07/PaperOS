@@ -1,7 +1,112 @@
 import { useEffect, useRef, useState } from "react";
 import { api } from "@/lib/api";
+import {
+  defaultLimits,
+  describeLimits,
+  type SendingLimits as Limits,
+} from "@/lib/sending-limits";
 
-type Entry = {
+const presets: { name: string; limits: Limits }[] = [
+  { name: "Standard", limits: defaultLimits },
+  {
+    name: "Close friend",
+    limits: { dailyLimit: 5, weeklyLimit: 20, totalLimit: null },
+  },
+  {
+    name: "Friend",
+    limits: { dailyLimit: 3, weeklyLimit: 10, totalLimit: null },
+  },
+  {
+    name: "Guest",
+    limits: { dailyLimit: 1, weeklyLimit: 3, totalLimit: null },
+  },
+  {
+    name: "One letter",
+    limits: { dailyLimit: null, weeklyLimit: null, totalLimit: 1 },
+  },
+  {
+    name: "No individual limits",
+    limits: { dailyLimit: null, weeklyLimit: null, totalLimit: null },
+  },
+];
+const fields = [
+  { name: "dailyLimit", label: "Per day", max: 20 },
+  { name: "weeklyLimit", label: "Per week", max: 140 },
+  { name: "totalLimit", label: "Total", max: 2147483647 },
+] as const;
+function LimitFields({
+  values = defaultLimits,
+  disabled,
+}: {
+  values?: Limits;
+  disabled: boolean;
+}) {
+  const [limits, setLimits] = useState<Limits>(values);
+  const [preset, setPreset] = useState(
+    () =>
+      presets.find((p) =>
+        fields.every(({ name }) => p.limits[name] === values[name]),
+      )?.name ?? "Custom",
+  );
+  return (
+    <fieldset disabled={disabled} className="stack">
+      <label>
+        Sending limits
+        <select
+          value={preset}
+          onChange={(e) => {
+            setPreset(e.target.value);
+            const pick = presets.find((p) => p.name === e.target.value);
+            if (pick) setLimits(pick.limits);
+          }}
+        >
+          {presets.map((p) => (
+            <option key={p.name}>{p.name}</option>
+          ))}
+          <option>Custom</option>
+        </select>
+      </label>
+      <div className="grid grid-cols-3 gap-2">
+        {fields.map(({ name, label, max }) => (
+          <label key={name}>
+            {label}
+            <input
+              type="number"
+              name={name}
+              min={1}
+              max={max}
+              placeholder="∞"
+              value={limits[name] ?? ""}
+              onChange={(e) => {
+                setPreset("Custom");
+                setLimits({
+                  ...limits,
+                  [name]: e.target.value === "" ? null : e.target.valueAsNumber,
+                });
+              }}
+            />
+          </label>
+        ))}
+      </div>
+      <small>
+        Leave a field blank for no limit. Total covers the life of this
+        invitation. The mailbox accepts up to 20 letters a day across all
+        invitations.
+      </small>
+    </fieldset>
+  );
+}
+function readLimits(form: HTMLFormElement): Limits {
+  const data = new FormData(form);
+  const read = (name: keyof Limits) =>
+    data.get(name) ? Number(data.get(name)) : null;
+  return {
+    dailyLimit: read("dailyLimit"),
+    weeklyLimit: read("weeklyLimit"),
+    totalLimit: read("totalLimit"),
+  };
+}
+type Entry = Limits & {
   id: string;
   label: string;
   status: "Pending" | "Redeemed" | "Revoked" | "Expired";
@@ -18,6 +123,7 @@ export function Invitations() {
   const [busy, wait] = useState(true);
   const [error, warn] = useState("");
   const [copied, mark] = useState(false);
+  const [editing, edit] = useState<string>();
   const top = useRef<HTMLElement>(null);
   useEffect(() => {
     let active = true;
@@ -36,12 +142,14 @@ export function Invitations() {
     };
   }, []);
   async function manage(
-    action: "invite" | "replace" | "revoke" | "refresh",
+    action: "invite" | "replace" | "revoke" | "refresh" | "limits",
     item?: Entry,
+    limits?: Limits,
   ) {
     if (busy) return;
     if (
       item &&
+      action !== "limits" &&
       !confirm(
         `${action === "replace" ? "Replace the code for" : "Revoke access for"} ${item.label}? Any existing code or browser access will stop working immediately.`,
       )
@@ -51,13 +159,16 @@ export function Invitations() {
     warn("");
     mark(false);
     try {
-      if (action === "revoke") {
+      if (action === "limits") {
+        await api("limits", { id: item?.id, ...limits });
+        edit(undefined);
+      } else if (action === "revoke") {
         await api("revoke", { id: item?.id });
         if (issued?.id === item?.id) show(undefined);
       } else if (action !== "refresh") {
         const result = await api<Issued>(
           action,
-          item ? { id: item.id } : { label: label.trim() },
+          item ? { id: item.id } : { label: label.trim(), ...limits },
         );
         show(result);
         name("");
@@ -112,7 +223,7 @@ export function Invitations() {
             className="stack"
             onSubmit={(e) => {
               e.preventDefault();
-              void manage("invite");
+              void manage("invite", undefined, readLimits(e.currentTarget));
             }}
           >
             <label>
@@ -125,6 +236,7 @@ export function Invitations() {
                 disabled={busy}
               />
             </label>
+            <LimitFields disabled={busy} />
             <button
               type="submit"
               className="primary"
@@ -148,8 +260,9 @@ export function Invitations() {
           </button>
         </div>
         <small>
-          Replacing a code also revokes the old browser. Previously accepted
-          letters stay in the mailbox.
+          Daily limits reset at midnight IST and weekly limits reset on Mondays.
+          Anonymous and scheduled letters count when submitted. Editing limits
+          or replacing a code keeps previous usage.
         </small>
         {!items.length && !busy && !error && <p>No invitations yet.</p>}
         {items.map((item) => (
@@ -159,6 +272,7 @@ export function Invitations() {
               <div className="min-w-0 break-all">
                 <strong>{item.label}</strong>
                 <p>{item.status}</p>
+                {item.status !== "Revoked" && <p>{describeLimits(item)}</p>}
                 <small>
                   Created {new Date(item.created).toLocaleDateString()}
                   {item.status === "Redeemed" && item.expires
@@ -168,6 +282,15 @@ export function Invitations() {
               </div>
               {item.status !== "Revoked" && (
                 <div className="row">
+                  <button
+                    disabled={busy}
+                    onClick={() =>
+                      edit(editing === item.id ? undefined : item.id)
+                    }
+                    aria-expanded={editing === item.id}
+                  >
+                    {editing === item.id ? "Cancel" : "Edit limits"}
+                  </button>
                   <button
                     disabled={busy || !!issued}
                     onClick={() => manage("replace", item)}
@@ -185,6 +308,20 @@ export function Invitations() {
                 </div>
               )}
             </div>
+            {editing === item.id && item.status !== "Revoked" && (
+              <form
+                className="stack"
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  void manage("limits", item, readLimits(e.currentTarget));
+                }}
+              >
+                <LimitFields disabled={busy} values={item} />
+                <button type="submit" className="primary" disabled={busy}>
+                  Save limits
+                </button>
+              </form>
+            )}
           </article>
         ))}
       </section>

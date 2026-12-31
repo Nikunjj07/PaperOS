@@ -22,7 +22,11 @@ it("issues readable codes and independent browser secrets", () => {
     vi.unstubAllEnvs();
   }
 });
-it("isolates owner, deduplicates, serializes claims, expires safely and archives", async () => {
+const limitsMigration = readFileSync(
+  "supabase/migrations/20270101010000_sending_limits.sql",
+  "utf8",
+);
+async function fixture({ beforeLimits = false } = {}) {
   const db = new PGlite();
   const uid = crypto.randomUUID();
   await db.exec(
@@ -39,6 +43,7 @@ it("isolates owner, deduplicates, serializes claims, expires safely and archives
         "supabase/migrations/20261231130000_invite_sending.sql",
         "utf8",
       ) +
+      (beforeLimits ? "" : limitsMigration) +
       `
  insert into mailboxes(slug,owner_id) values('home','${uid}');`,
   );
@@ -49,6 +54,8 @@ it("isolates owner, deduplicates, serializes claims, expires safely and archives
       await db.query<{
         r: {
           error?: number;
+          reason?: string;
+          retryAfter: number;
           id: string;
           allowed: boolean;
           token: string;
@@ -65,6 +72,182 @@ it("isolates owner, deduplicates, serializes claims, expires safely and archives
       ])
     ).rows[0].r;
   }
+  return { db, op };
+}
+it("limits committed submissions per invitation and mailbox without linking senders to letters", async () => {
+  const { db, op } = await fixture({ beforeLimits: true });
+  try {
+    const sessionHash = "1".repeat(64),
+      codeHash = "2".repeat(64);
+    const invite = await op("invite", { label: "One", codeHash });
+    await op("redeem", { codeHash, sessionHash, fingerprint: "first" });
+    // A browser unlocked before the upgrade keeps its access and receives defaults.
+    await db.exec(limitsMigration);
+    await db.exec("set role service_role");
+    expect(await op("access", { sessionHash })).toMatchObject({
+      allowed: true,
+      dailyLimit: 3,
+      weeklyLimit: null,
+      totalLimit: null,
+    });
+    const request = () => ({
+      key: crypto.randomUUID(),
+      sessionHash,
+      settings: {},
+      content: { scheduled: "2099-01-01T00:00:00Z", sender: "" },
+      paths: [],
+      fingerprint: "first",
+      limit: 50,
+    });
+    const a = request(),
+      b = request();
+    expect(await op("reserve", a)).toMatchObject({ settings: {} });
+    expect(await op("reserve", b)).toMatchObject({ settings: {} });
+    expect(
+      await op("send", { ...a, settings: { changed: true } }),
+    ).toMatchObject({ error: 409 });
+    expect(await op("send", a)).toEqual({});
+    expect(await op("send", a)).toEqual({ duplicate: true });
+    // A second distinct letter can follow the first immediately.
+    expect(await op("send", b)).toEqual({});
+    expect(
+      await op(
+        "limits",
+        { id: invite.id, dailyLimit: 1, weeklyLimit: null, totalLimit: null },
+        crypto.randomUUID(),
+      ),
+    ).toMatchObject({ error: 403 });
+    const race = await Promise.all([
+      op("send", request()),
+      op("send", request()),
+    ]);
+    expect(race).toContainEqual({});
+    expect(race).toContainEqual(
+      expect.objectContaining({ error: 429, reason: "daily" }),
+    );
+    expect(await op("reserve", a)).toEqual({ duplicate: true });
+    const daily = await op("reserve", { ...request(), fingerprint: "new-ip" });
+    expect(daily).toMatchObject({ error: 429, reason: "daily" });
+    expect(daily.retryAfter).toBeGreaterThan(0);
+    expect(daily.retryAfter).toBeLessThanOrEqual(86400);
+    await op("limits", {
+      id: invite.id,
+      dailyLimit: null,
+      weeklyLimit: 3,
+      totalLimit: 4,
+    });
+    const replaced = await op("replace", {
+      id: invite.id,
+      codeHash: "3".repeat(64),
+    });
+    const next = "4".repeat(64);
+    await op("redeem", {
+      codeHash: "3".repeat(64),
+      sessionHash: next,
+      fingerprint: "new",
+    });
+    expect(await op("send", { ...request(), sessionHash: next })).toMatchObject(
+      { error: 429, reason: "weekly" },
+    );
+    expect(await op("access", { sessionHash: next })).toMatchObject({
+      dailyLimit: null,
+      weeklyLimit: 3,
+      totalLimit: 4,
+    });
+    const weekly = await op("reserve", { ...request(), sessionHash: next });
+    expect(weekly.retryAfter).toBeGreaterThan(0);
+    expect(weekly.retryAfter).toBeLessThanOrEqual(7 * 86400);
+    const other = "5".repeat(64);
+    await op("invite", {
+      label: "Two",
+      codeHash: "6".repeat(64),
+      dailyLimit: null,
+      weeklyLimit: null,
+      totalLimit: null,
+    });
+    await op("redeem", {
+      codeHash: "6".repeat(64),
+      sessionHash: other,
+      fingerprint: "second",
+    });
+    for (let i = 0; i < 17; i++)
+      expect(await op("send", { ...request(), sessionHash: other })).toEqual(
+        {},
+      );
+    expect(
+      await op("reserve", { ...request(), sessionHash: other }),
+    ).toMatchObject({ error: 429, reason: "mailbox" });
+    expect(
+      await op("send", { ...request(), sessionHash: other }),
+    ).toMatchObject({ reason: "mailbox" });
+    expect((await op("stats")).scheduled).toBe(20);
+    expect(
+      (await db.query("select content from letters limit 1")).rows[0],
+    ).toEqual({ content: a.content });
+    await db.exec(
+      "update letters set created_at=date_trunc('day',now(),'Asia/Kolkata')-interval '1 second'",
+    );
+    await db.query(
+      "update invitations set last_sent_on=date_trunc('week',now() at time zone 'Asia/Kolkata')::date-1 where id=$1",
+      [replaced.id],
+    );
+    const last = { ...request(), sessionHash: next };
+    expect(await op("send", last)).toEqual({});
+    expect(await op("reserve", last)).toEqual({ duplicate: true });
+    expect(await op("reserve", { ...request(), sessionHash: next })).toEqual({
+      error: 429,
+      reason: "total",
+    });
+    expect(
+      await op("limits", {
+        id: replaced.id,
+        dailyLimit: 1,
+        weeklyLimit: 2,
+        totalLimit: null,
+      }),
+    ).toEqual({});
+    expect(
+      await op("reserve", { ...request(), sessionHash: next }),
+    ).toMatchObject({ reason: "daily" });
+    await db.query(
+      "update invitations set last_sent_on=(now() at time zone 'Asia/Kolkata')::date-1 where id=$1",
+      [replaced.id],
+    );
+    expect(
+      await op("reserve", { ...request(), sessionHash: next }),
+    ).toMatchObject({ settings: {} });
+    const listed = JSON.stringify(await op("invitations"));
+    expect(listed).not.toMatch(
+      /sent_today|sent_week|sent_total|last_sent_on|session_hash/,
+    );
+    const once = await op("invite", {
+      label: "Once",
+      codeHash: "7".repeat(64),
+      dailyLimit: null,
+      totalLimit: 1,
+    });
+    const singleSession = "8".repeat(64);
+    await op("redeem", {
+      codeHash: "7".repeat(64),
+      sessionHash: singleSession,
+      fingerprint: "third",
+    });
+    const single = () => ({ ...request(), sessionHash: singleSession });
+    expect(await op("send", single())).toEqual({});
+    expect(await op("send", single())).toEqual({ error: 429, reason: "total" });
+    await op("limits", {
+      id: once.id,
+      dailyLimit: null,
+      weeklyLimit: null,
+      totalLimit: null,
+    });
+    expect(await op("send", single())).toEqual({});
+  } finally {
+    await db.close();
+  }
+}, 30000);
+it("isolates owner, deduplicates, serializes claims, expires safely and archives", async () => {
+  const { db, op } = await fixture();
   expect((await op("stats", {}, crypto.randomUUID())).error).toBe(403);
   await db.exec("set role anon");
   await expect(op("stats")).rejects.toThrow();
@@ -81,7 +264,11 @@ it("isolates owner, deduplicates, serializes claims, expires safely and archives
     (await op("invite", { label: "Test", codeHash }, crypto.randomUUID()))
       .error,
   ).toBe(403);
-  const invite = await op("invite", { label: "Test", codeHash });
+  const invite = await op("invite", {
+    label: "Test",
+    codeHash,
+    dailyLimit: 4,
+  });
   const pairOfClaims = await Promise.all([
     op("redeem", credentials),
     op("redeem", credentials),

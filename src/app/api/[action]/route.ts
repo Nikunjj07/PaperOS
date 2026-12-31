@@ -7,6 +7,7 @@ import { preferences, defaults } from "@/lib/letters";
 import { lookupTrack } from "@/lib/spotify-server";
 import { trackIdPattern } from "@/lib/spotify";
 import { randomComic } from "@/lib/comics";
+import { defaultLimits } from "@/lib/sending-limits";
 import {
   senderCookie,
   issueCode,
@@ -14,6 +15,11 @@ import {
   invitationCode,
   digest,
 } from "@/lib/invitations";
+const limits = {
+  dailyLimit: z.int().min(1).max(20).nullable(),
+  weeklyLimit: z.int().min(1).max(140).nullable(),
+  totalLimit: z.int().min(1).max(2147483647).nullable(),
+};
 const reply = (data: unknown, status = 200) =>
   NextResponse.json(data, {
     status,
@@ -158,10 +164,19 @@ export async function POST(
     }
     if (!(await authorized(db)))
       throw new Problem(401, "Session expired. Sign in again.");
+    if (action === "limits") {
+      const args = z.strictObject({ id: z.uuid(), ...limits }).parse(body);
+      return reply(await db.op("limits", args));
+    }
     if (action === "invite" || action === "replace") {
       const args = (
         action === "invite"
-          ? z.strictObject({ label: z.string().trim().min(1).max(60) })
+          ? z.strictObject({
+              label: z.string().trim().min(1).max(60),
+              dailyLimit: limits.dailyLimit.default(defaultLimits.dailyLimit),
+              weeklyLimit: limits.weeklyLimit.default(null),
+              totalLimit: limits.totalLimit.default(null),
+            })
           : z.strictObject({ id: z.uuid() })
       ).parse(body);
       const { code, codeHash } = issueCode();
@@ -229,7 +244,12 @@ export async function POST(
     }
     return reply(data);
   } catch (e) {
-    if (e instanceof Problem) return reply({ error: e.message }, e.status);
+    if (e instanceof Problem) {
+      const response = reply({ error: e.message }, e.status);
+      if (e.retryAfter)
+        response.headers.set("Retry-After", String(e.retryAfter));
+      return response;
+    }
     if (e instanceof z.ZodError)
       return reply(
         { error: "Check the required fields, limits and delivery time." },

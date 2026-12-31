@@ -1,18 +1,20 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { LockKeyhole } from "lucide-react";
 import { api } from "@/lib/api";
+import { describeLimits, type SendingLimits } from "@/lib/sending-limits";
+type Access = { allowed: false } | ({ allowed: true } & SendingLimits);
 
 export function SendingAccess({ children }: { children: ReactNode }) {
-  const [allowed, setAllowed] = useState<boolean>();
+  const [access, setAccess] = useState<Access>();
   const [code, setCode] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, warn] = useState("");
   const [retry, refresh] = useState(0);
   useEffect(() => {
     let active = true;
-    api<{ allowed: boolean }>("access")
+    api<Access>("access")
       .then((result) => {
-        if (active) setAllowed(result.allowed);
+        if (active) setAccess(result);
       })
       .catch(() => {
         if (active)
@@ -31,22 +33,28 @@ export function SendingAccess({ children }: { children: ReactNode }) {
     try {
       await api("redeem", { code });
       setCode("");
-      const result = await api<{ allowed: boolean }>("access");
+      const result = await api<Access>("access");
       if (!result.allowed)
         throw Error(
           "This browser didn’t save access. Allow cookies and ask for a replacement code.",
         );
-      setAllowed(true);
+      setAccess(result);
     } catch (e) {
       warn((e as Error).message);
     } finally {
       setBusy(false);
     }
   }
-  if (allowed)
+  if (access?.allowed)
     return (
       <>
-        <small>Sending unlocked on this browser.</small>
+        <small>
+          Sending unlocked on this browser. {describeLimits(access)}.
+          {access.dailyLimit && " Daily limits reset at midnight IST."}
+          {access.weeklyLimit &&
+            " Weekly limits reset on Monday at midnight IST."}{" "}
+          Scheduled letters count when submitted.
+        </small>
         {children}
       </>
     );
@@ -61,7 +69,7 @@ export function SendingAccess({ children }: { children: ReactNode }) {
         Anyone can preview and download. Use an invitation code to send to this
         mailbox.
       </p>
-      {allowed === undefined ? (
+      {access === undefined ? (
         error ? (
           <button
             onClick={() => {

@@ -7,6 +7,19 @@ The homepage offers Letter, Doodle, Postcard, Surprise, Music Memories, Location
 
 Dashboard → Invitations: enter a private label, generate a single-use code and copy it before closing. Share it privately. The mailbox QR still points to the public site. Whoever redeems an unused code first unlocks sending in that browser on that hostname for up to 365 days. Use Replace for lost codes, cleared cookies or changed devices. Replace and Revoke immediately invalidate prior access; accepted mail stays queued. Anyone using an unlocked browser can send. The invitation label is never attached to mail.
 
+Dashboard → Invitations: set limits when generating a code or choose **Edit limits** on an existing invitation. People can send back-to-back. Set letters per day (1–20), per week (1–140) or total across the life of that invitation. Leave any field blank to skip that limit. The entire mailbox accepts 20 letters per day. Daily counts reset at midnight IST and weeks start Monday at midnight IST. Anonymous and scheduled letters count when accepted. Downloads and previews remain public even after a limit is reached.
+
+| Preset | Per day | Per week | Total |
+| --- | ---: | ---: | ---: |
+| Standard (default) | 3 | — | — |
+| Close friend | 5 | 20 | — |
+| Friend | 3 | 10 | — |
+| Guest | 1 | 3 | — |
+| One letter | — | — | 1 |
+| No individual limits | — | — | — |
+
+Any preset can be customized. Changing limits or replacing a code keeps previous usage. To allow more letters after a total limit is reached, increase or clear the total.
+
 Miniature Comic Strips (`/miniature-comics`) offers random xkcd picks, shuffle, optional hover text and a personal message. Comics by Randall Munroe are for noncommercial use under [CC BY-NC 2.5](https://creativecommons.org/licenses/by-nc/2.5/). [Thermal proof](comic-proof.png): [Pando, xkcd #2715](https://xkcd.com/2715/), resized and converted to monochrome.
 
 One authorized owner sees counts only. Poll without payloads. Database UTC availability then creation then ID. Explicit Print Next claims and renders offscreen. Uncertain transfers need human resolution. Archive only confirmed deliveries. Reprints independent. Owner controls intake, paper, padding, dithering and effects. Only manual Text or Image profiles; default Image at software depth 4/7, regular text, contrast 100%, sharpness 0%. Monochrome uses fixed normal energy. Image can opt into experimental 16-shade preview and printing with capped grayscale energy and manual strip approval per connection and depth.

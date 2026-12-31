@@ -18,6 +18,7 @@ insert into auth.users values('${uid}');` +
     readFileSync("supabase/migrations/001_mail.sql", "utf8") +
     readFileSync("supabase/migrations/20261231020000_archive_favourites.sql", "utf8") +
     readFileSync("supabase/migrations/20261231130000_invite_sending.sql", "utf8") +
+    readFileSync("supabase/migrations/20270101010000_sending_limits.sql", "utf8") +
     `
 insert into mailboxes(slug,owner_id) values('home','${uid}');`,
 );

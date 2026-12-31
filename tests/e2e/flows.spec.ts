@@ -399,7 +399,7 @@ test("public downloads, private invitations and immediate revocation", async ({
     viewport: { width: 360, height: 820 },
     baseURL: "http://127.0.0.1:3111",
   });
-  for (const name of ["invite", "invitations", "revoke", "replace"]) {
+  for (const name of ["invite", "invitations", "revoke", "replace", "limits"]) {
     expect(
       (await guest.request.post("/api/" + name, { data: {} })).status(),
     ).toBe(401);
@@ -424,6 +424,29 @@ test("public downloads, private invitations and immediate revocation", async ({
   await page.getByRole("button", { name: "Sign in" }).click();
   await page.getByRole("button", { name: "Invitations", exact: true }).click();
   await page.getByLabel("Private label").fill("Test friend");
+  await expect(page.getByLabel("Per day")).toHaveValue("3");
+  const preset = page.getByRole("combobox", { name: "Sending limits" });
+  await preset.selectOption("One letter");
+  await expect(page.getByLabel("Total")).toHaveValue("1");
+  await expect(page.getByLabel("Per day")).toHaveValue("");
+  await preset.selectOption("No individual limits");
+  await expect(page.getByLabel("Total")).toHaveValue("");
+  await preset.selectOption("Guest");
+  await expect(page.getByLabel("Per day")).toHaveValue("1");
+  await expect(page.getByLabel("Per week")).toHaveValue("3");
+  for (const limits of [
+    { dailyLimit: 21 },
+    { weeklyLimit: 141 },
+    { totalLimit: 0 },
+  ]) {
+    expect(
+      (
+        await page.request.post("/api/invite", {
+          data: { label: "Out of range", ...limits },
+        })
+      ).status(),
+    ).toBe(400);
+  }
   await page.getByRole("button", { name: "Generate code" }).click();
   const code = await page.locator("output").innerText();
   await page.getByText("Done", { exact: true }).click();
@@ -432,6 +455,7 @@ test("public downloads, private invitations and immediate revocation", async ({
   await guest.getByText("Unlock sending").click();
   const sendButton = guest.getByRole("button", { name: "Send letter" });
   await expect(sendButton).toBeVisible();
+  await expect(guest.getByText(/1 per day · 3 per week/)).toBeVisible();
   expect(
     (await guest.context().cookies()).some(
       (c) =>
@@ -446,6 +470,16 @@ test("public downloads, private invitations and immediate revocation", async ({
   ).toBe(401);
   await page.getByText("Refresh invitations").click();
   await expect(page.getByText("Redeemed", { exact: true })).toBeVisible();
+  const entry = page.locator("article").filter({ hasText: "Test friend" });
+  await entry.getByText("Edit limits").click();
+  await entry.getByLabel("Sending limits").selectOption("Close friend");
+  await entry.getByLabel("Per week").fill("12");
+  await entry.getByLabel("Total").fill("30");
+  await expect(entry.getByLabel("Sending limits")).toHaveValue("Custom");
+  await entry.getByText("Save limits").click();
+  await expect(
+    entry.getByText("5 per day · 12 per week · 30 total"),
+  ).toBeVisible();
   await page.screenshot({
     path: info.outputPath("invitations.png"),
     fullPage: true,
@@ -463,6 +497,9 @@ test("public downloads, private invitations and immediate revocation", async ({
   await guest.getByLabel("Invitation code").fill(replacement);
   await guest.getByText("Unlock sending").click();
   await expect(sendButton).toBeVisible();
+  await expect(
+    guest.getByText(/5 per day · 12 per week · 30 total/),
+  ).toBeVisible();
   await page.getByText("Revoke", { exact: true }).click();
   await expect(page.getByText("Revoked", { exact: true })).toHaveCount(2);
   expect((await guest.request.post("/api/send", { data: {} })).status()).toBe(
@@ -517,8 +554,10 @@ test("all formats, restricted owner, BLE interruption, retry, physical confirmat
   ).toBe(new URL("/", page.url()).href);
   await page.getByText("Hide mailbox QR").click();
   const sender = await context.newPage();
-  const { code } = await (
-    await page.request.post("/api/invite", { data: { label: "Flow fixture" } })
+  const { code, id } = await (
+    await page.request.post("/api/invite", {
+      data: { label: "Flow fixture", dailyLimit: 8 },
+    })
   ).json();
   expect(
     (await sender.request.post("/api/redeem", { data: { code } })).ok(),
@@ -622,6 +661,39 @@ test("all formats, restricted owner, BLE interruption, retry, physical confirmat
       fullPage: true,
     });
     await send(sender);
+  }
+  await sender.goto("/send/letter");
+  await sender.getByLabel("Your message").fill("Over the limit");
+  await sender.getByText("Review letter").click();
+  const blocked = sender.waitForResponse("**/api/send");
+  await sender.getByRole("button", { name: "Send letter" }).click();
+  const response = await blocked;
+  expect(response.status()).toBe(429);
+  expect(Number(response.headers()["retry-after"])).toBeGreaterThan(0);
+  await expect(sender.getByRole("main").getByRole("alert")).toContainText(
+    "midnight IST",
+  );
+  expect((await loadImage(await download(sender, "Download PNG"))).width).toBe(
+    384,
+  );
+  for (const [weeklyLimit, totalLimit] of [
+    [8, null],
+    [null, 8],
+  ]) {
+    const saved = await page.request.post("/api/limits", {
+      data: { id, dailyLimit: null, weeklyLimit, totalLimit },
+    });
+    expect(saved.ok()).toBe(true);
+    const retry = sender.waitForResponse("**/api/send");
+    await sender.getByRole("button", { name: "Send letter" }).click();
+    const limit = await retry;
+    expect(limit.status()).toBe(429);
+    if (weeklyLimit)
+      expect(Number(limit.headers()["retry-after"])).toBeGreaterThan(0);
+    else expect(limit.headers()["retry-after"]).toBeUndefined();
+    await expect(sender.getByRole("main").getByRole("alert")).toContainText(
+      weeklyLimit ? "Monday" : "Ask the mailbox owner",
+    );
   }
   await expect(page.getByText("7", { exact: true })).toBeVisible({
     timeout: 15000,
