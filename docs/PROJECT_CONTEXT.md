@@ -11,7 +11,7 @@ Music Memories lives at `/music-memories`. It shares Spotify lookup, artwork, sc
 
 Location Souvenirs at `/location-souvenirs` offers Classic Souvenir (street map, coordinates, date and memory), Map Poster (large map with minimal text) and Memory Postcard (photo, small map and handwritten-style note). Search by place or enter decimal latitude, longitude. No GPS permission is requested.
 
-Pocket Planetarium at `/pocket-planetarium` includes only Star Map, Moon Memory and Solar System Snapshot. Choose a date from 1900–2100, time, UTC offset for that date and optional dedication. Star Map also requires a place. [Digital print proof](planetarium-light-dark-illustrated.png).
+Pocket Planetarium at `/pocket-planetarium` includes only Star Map, Moon Memory and Solar System Snapshot. Choose a date from 1900–2100, time in IST and optional dedication. Star Map also requires a place. [Digital print proof](planetarium-light-dark-illustrated.png).
 
 The Visitor Archive, The Infinite Rabbit Hole and The Case File are upcoming. Defer multi-owner UI, native clients, tracking, voice, automation and bridges. Open: actual feed, resolution and BLE behaviour.
 

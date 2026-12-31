@@ -6,6 +6,8 @@ Added a downloadable public mailbox QR, owner-only archive favourites and filter
 
 ## Pocket Planetarium
 
+Switched the composer and printed timestamps to IST and removed the solar scale caption. Regenerated the four-slip proof. Production build, lint, 37 unit tests and the Planetarium mobile browser scenario passed locally.
+
 Revised proof includes light and dark charts, illustrated planets and lunar terrain. With default padding, the sample charts use about 9% and 27% black dots respectively across the illustration rows. No change to device settings. The production build, all 36 unit tests, all six browser scenarios, lint and type checking passed.
 
 All three sky prints passed hosted Supabase checks with disposable records, including exclusive claims, simulated confirmation, archive retrieval and cleanup. Physical output remains unverified.

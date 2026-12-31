@@ -13,7 +13,7 @@ import {
 } from "astronomy-engine";
 import catalog from "./sky-catalog.json";
 import type { Element } from "./render";
-import { skyDefaults, type Appearance } from "./letters";
+import { skyDefaults, skyTimeIST, type Appearance } from "./letters";
 
 type Pen = CanvasRenderingContext2D;
 type XY = [number, number];
@@ -525,22 +525,25 @@ export function skyElements(b: SkyInput): Element[] {
   elements.push(
     {
       kind: "text",
-      value: "POCKET PLANETARIUM",
+      value: "pocket planetarium",
       face: "Typewriter",
       align: "center",
       size: 24,
     },
     { kind: "rule" },
   );
-  line(b.template, b.template === "Solar System Snapshot" ? 27 : 34);
+  line(
+    b.template === "Solar System Snapshot"
+      ? "solar system"
+      : b.template.toLowerCase(),
+    34,
+  );
   const date = new Date(
     Date.parse(`${b.day}T${b.clock}:00Z`) - b.offset * 60000,
   );
   if (!Number.isFinite(+date) || b.day < "1900-01-01" || b.day > "2100-12-31")
     return elements;
-  const pad = (n: number) => String(n).padStart(2, "0");
-  const offset = Math.abs(b.offset);
-  const zone = `UTC${b.offset < 0 ? "-" : "+"}${pad(Math.floor(offset / 60))}:${pad(offset % 60)}`;
+  const ist = skyTimeIST(date);
   if (b.template === "Star Map") {
     if (!b.location.trim()) return elements;
     elements.push({
@@ -552,7 +555,7 @@ export function skyElements(b: SkyInput): Element[] {
   } else if (b.template === "Moon Memory") {
     const m = lunar(date);
     elements.push({ kind: "illustration", draw: (ctx) => moon(ctx, m) });
-    line(m.name, 27);
+    line(m.name.toLowerCase(), 27);
     line(`${(m.fraction * 100).toFixed(1)}% illuminated`);
     line(`${m.km.toLocaleString("en-US")} km from Earth`, 20);
   } else {
@@ -560,11 +563,9 @@ export function skyElements(b: SkyInput): Element[] {
       kind: "illustration",
       draw: (ctx) => solar(ctx, date, b.appearance?.planetNames ?? false),
     });
-    line("Orbits not to scale", 18);
   }
   elements.push({ kind: "rule" });
-  line(`${b.day}   ${b.clock}`, 22);
-  line(zone, 18);
+  line(`${ist.day}   ${ist.clock} IST`, 22);
   if (b.text)
     elements.push({
       kind: "text",

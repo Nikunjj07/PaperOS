@@ -1,6 +1,6 @@
 import { it, expect } from "vitest";
 import { createCanvas } from "@napi-rs/canvas";
-import { lunar } from "../../src/lib/planetarium";
+import { lunar, skyElements } from "../../src/lib/planetarium";
 import {
   defaults,
   draft,
@@ -25,6 +25,26 @@ const block = {
 function make(fields: object = {}) {
   return { ...draft("Planetarium"), blocks: [{ ...block, ...fields }] };
 }
+it("defaults to IST and converts archived moments across midnight for every print", () => {
+  expect(draft("Planetarium").blocks[0]).toMatchObject({ offset: 330 });
+  for (const template of skyTemplates) {
+    const elements = skyElements({
+      ...block,
+      template,
+      offset: 0,
+      clock: "21:42",
+    });
+    const text = elements.filter((e) => e.kind === "text").map((e) => e.value);
+    expect(text).toContain("2024-02-15   03:12 IST");
+    expect(text[0]).toBe("pocket planetarium");
+    expect(text[1]).toBe(
+      template === "Solar System Snapshot"
+        ? "solar system"
+        : template.toLowerCase(),
+    );
+    expect(text.join(" ")).not.toMatch(/UTC|Orbits not to scale/);
+  }
+});
 it("rejects invalid dates, hidden location data and unknown sky prints", () => {
   for (const invalid of [
     { day: "2024-02-31" },

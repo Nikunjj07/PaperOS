@@ -18,6 +18,15 @@ export const formats = [
   "Surprise",
 ] as const;
 const storedFormats = [...formats, "Souvenir", "Planetarium"] as const;
+export const istMinutes = 330;
+export function skyTimeIST(date: Date) {
+  const local = new Date(+date + istMinutes * 60000).toISOString();
+  return {
+    day: local.slice(0, 10),
+    clock: local.slice(11, 16),
+    offset: istMinutes,
+  };
+}
 export const skyTemplates = [
   "Star Map",
   "Moon Memory",
@@ -227,7 +236,7 @@ export function fresh(kind: Block["kind"]): Block {
         template: "Star Map",
         day: "",
         clock: "21:00",
-        offset: 0,
+        offset: istMinutes,
         location: "",
         lat: 0,
         lon: 0,

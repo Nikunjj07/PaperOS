@@ -313,6 +313,9 @@ dialog p {
   width: min(1000px, 92%);
   margin: 24px auto 70px;
 }
+.sky-composer :is(h1, h2, h3, .preview > .label) {
+  text-transform: lowercase;
+}
 .stack {
   display: flex;
   flex-direction: column;

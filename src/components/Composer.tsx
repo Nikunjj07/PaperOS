@@ -160,13 +160,15 @@ export default function Composer({
   if (sent)
     return (
       <main className="grid min-h-[90vh] place-items-center text-center p-5">
-        <h1>Your {item} is on its way.</h1>
+        <h1 className={sky ? "lowercase" : undefined}>
+          Your {item} is on its way.
+        </h1>
       </main>
     );
   return (
     <>
       <Header />
-      <main className="shell stack">
+      <main className={sky ? "shell stack sky-composer" : "shell stack"}>
         <Link href="/" className="row muted w-fit">
           <ArrowLeft size={16} />
           All formats

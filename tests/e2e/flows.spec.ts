@@ -164,7 +164,8 @@ test("Pocket Planetarium previews only the selected three sky prints", async ({
   ).toHaveAttribute("aria-pressed", "true");
   await page.locator("input[type=date]").fill("2024-02-14");
   await page.locator("input[type=time]").fill("21:42");
-  await page.getByLabel("UTC offset").selectOption("330");
+  await expect(page.getByLabel("Time (IST)")).toHaveValue("21:42");
+  await expect(page.getByLabel("UTC offset")).toHaveCount(0);
   await page.getByLabel("Place or coordinates").fill("26.9124, 75.7873");
   await page.getByText("Find place", { exact: true }).click();
   await page.getByText(/Use coordinates/).click();

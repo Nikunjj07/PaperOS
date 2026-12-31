@@ -5,6 +5,7 @@ import {
   limits,
   skyTemplates,
   skyDefaults,
+  skyTimeIST,
   type Block,
 } from "@/lib/letters";
 import { findPlaces, type Place } from "@/lib/street-map";
@@ -12,8 +13,6 @@ import { units } from "@/lib/render";
 
 type Sky = Extract<Block, { kind: "Planetarium" }>;
 const icons = [Stars, Moon, Orbit];
-const zones = Array.from({ length: 105 }, (_, i) => (i - 48) * 15);
-const two = (n: number) => String(n).padStart(2, "0");
 
 function PlaceSearch({ choose }: { choose: (place: Place) => void }) {
   const [query, setQuery] = useState("");
@@ -104,16 +103,13 @@ export default function SkyFields({
     });
   }
   function now() {
-    const instant = new Date();
-    const offset = -instant.getTimezoneOffset();
-    const local = new Date(+instant + offset * 60000).toISOString();
-    update({ day: local.slice(0, 10), clock: local.slice(11, 16), offset });
+    update(skyTimeIST(new Date()));
   }
   return (
     <>
       <div className="stack rounded-xl bg-[#17273d] p-4">
         <span className="text-[#efd295] font-mono text-sm tracking-widest">
-          01 / SKY PRINT
+          01 / sky print
         </span>
         {skyTemplates.map((template, i) => {
           const Icon = icons[i];
@@ -154,7 +150,7 @@ export default function SkyFields({
           />
         </label>
         <label>
-          Time
+          Time (IST)
           <input
             type="time"
             value={b.clock}
@@ -162,24 +158,7 @@ export default function SkyFields({
           />
         </label>
       </div>
-      <label>
-        UTC offset
-        <select
-          value={b.offset}
-          onChange={(e) => update({ offset: Number(e.target.value) })}
-        >
-          {zones.map((n) => (
-            <option key={n} value={n}>
-              UTC{n < 0 ? "−" : "+"}
-              {two(Math.floor(Math.abs(n) / 60))}:{two(Math.abs(n) % 60)}
-            </option>
-          ))}
-        </select>
-      </label>
-      <small>
-        Choose the offset in effect at that place and date, including daylight
-        saving. For India use UTC+05:30.
-      </small>
+      <small>All sky prints use India Standard Time (IST).</small>
       {star ? (
         <>
           <h3>03 / Observing place</h3>
