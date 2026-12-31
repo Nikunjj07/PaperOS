@@ -2,7 +2,9 @@
 
 ## Invite-only sending
 
-Added single-use sender codes and a separate remembered browser session, private owner management, rate limits, replacement and revocation. All 41 unit tests, nine browser scenarios, typecheck, lint, dependency audit and production build passed locally. Separate browser contexts verified public download, single redemption, replacement and immediate revocation. Hosted migration and publication pending approval. Printer code unchanged.
+Added single-use sender codes and a separate remembered browser session, private owner management, rate limits, replacement and revocation. All 41 unit tests, nine browser scenarios, typecheck, lint, dependency audit and production build passed locally. Separate browser contexts verified public download, single redemption, replacement and immediate revocation. Printer code unchanged.
+
+Published `2e670bf` to letters.nikunjkabra.me after applying `20261231130000_invite_sending.sql`. Supabase checks passed, including an isolated Star Map invitation, submission, revocation, simulated confirmation, archive and cleanup. Live guest review required a code, PNG/PDF downloads worked on mobile, uninvited send returned 403 and owner invitation endpoints returned 401. No outstanding migrations or Vercel automation bypass entries. No physical print.
 
 ## Miniature Comic Strips
 
