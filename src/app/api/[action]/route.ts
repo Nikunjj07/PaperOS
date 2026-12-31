@@ -6,6 +6,7 @@ import { send, hydrate } from "@/lib/media";
 import { preferences, defaults } from "@/lib/letters";
 import { lookupTrack } from "@/lib/spotify-server";
 import { trackIdPattern } from "@/lib/spotify";
+import { randomComic } from "@/lib/comics";
 const reply = (data: unknown, status = 200) =>
   NextResponse.json(data, {
     status,
@@ -41,6 +42,19 @@ export async function POST(
       throw new Problem(403, "Open PaperOS directly.");
     const { action } = await params;
     const body = await read(req, action === "send" ? 3900000 : 4096);
+    if (action === "comic") {
+      const { previous } = z
+        .strictObject({ previous: z.int().min(0).max(1000000) })
+        .parse(body);
+      try {
+        return reply(await randomComic(previous));
+      } catch {
+        return reply(
+          { error: "Couldn’t find a printable xkcd comic. Try again." },
+          502,
+        );
+      }
+    }
     if (action === "spotify") {
       const { id } = z
         .strictObject({ id: z.string().regex(trackIdPattern) })

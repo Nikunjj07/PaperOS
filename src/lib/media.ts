@@ -12,6 +12,7 @@ import { render } from "./render";
 import { Problem, type Backend } from "./server";
 import { createHash } from "node:crypto";
 import path from "node:path";
+import { verifiedComic } from "./comics";
 
 let registered = false;
 function register() {
@@ -86,6 +87,10 @@ export async function send(db: Backend, body: unknown, ip: string) {
   const { key, letter } = z
     .strictObject({ key: z.uuid(), letter: submission })
     .parse(body);
+  for (const b of letter.blocks) {
+    if (b.kind === "Comic" && !verifiedComic(b))
+      throw new Problem(400, "Pick a fresh comic and try again.");
+  }
   const blocks = images(letter);
   const paths = blocks.map(() => `${db.owner}/${crypto.randomUUID()}.png`);
   const fingerprint = createHash("sha256")

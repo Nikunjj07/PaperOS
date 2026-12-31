@@ -17,7 +17,7 @@ export const formats = [
   "Music",
   "Surprise",
 ] as const;
-const storedFormats = [...formats, "Souvenir", "Planetarium"] as const;
+const storedFormats = [...formats, "Souvenir", "Planetarium", "Comic"] as const;
 export const istMinutes = 330;
 export function skyTimeIST(date: Date) {
   const local = new Date(+date + istMinutes * 60000).toISOString();
@@ -156,6 +156,16 @@ export const skyDefaults: Appearance = {
 };
 const block = z.discriminatedUnion("kind", [
   z.strictObject({
+    kind: z.literal("Comic"),
+    num: z.int().positive().max(1000000),
+    title: required(120),
+    alt: field(500),
+    includeAlt: z.boolean(),
+    image: media,
+    proof: z.string().regex(/^[a-f0-9]{64}$/),
+    message: field(limits.message),
+  }),
+  z.strictObject({
     kind: z.literal("Planetarium"),
     template: z.enum(skyTemplates),
     appearance: appearance.optional(),
@@ -230,6 +240,17 @@ const block = z.discriminatedUnion("kind", [
 export type Block = z.infer<typeof block>;
 export function fresh(kind: Block["kind"]): Block {
   switch (kind) {
+    case "Comic":
+      return {
+        kind,
+        num: 0,
+        title: "",
+        image: "",
+        alt: "",
+        includeAlt: false,
+        message: "",
+        proof: "",
+      };
     case "Planetarium":
       return {
         kind,
@@ -322,6 +343,8 @@ export const submission = z
     if (v.scheduled && Date.parse(v.scheduled) <= Date.now())
       fail("Choose a future delivery time.");
     for (const b of v.blocks) {
+      if (b.kind === "Comic" && v.format !== "Comic")
+        fail("Send comics separately.");
       if (b.kind === "Planetarium") {
         if (v.format !== "Planetarium") fail("Send sky prints separately.");
         if (b.template === "Star Map" && !b.location.trim())
@@ -390,6 +413,29 @@ export async function printable(
   if (letter.heading) text(letter.heading, "center", 28);
   text(letter.occasion, "center", 30);
   for (const b of letter.blocks) {
+    if (b.kind === "Comic") {
+      if (!b.image) continue;
+      elements.push({
+        kind: "text",
+        value: `xkcd #${b.num}`,
+        face: "Typewriter",
+        align: "center",
+        size: 22,
+      });
+      text(b.title, "center", 29);
+      elements.push(
+        { kind: "rule" },
+        { kind: "image", source: await load(b.image), ink: true },
+      );
+      if (b.includeAlt) text(b.alt, "left", 20);
+      text("by Randall Munroe", "center", 19);
+      text(`xkcd.com/${b.num} · CC BY-NC 2.5`, "center", 17);
+      if (b.message.trim()) {
+        elements.push({ kind: "rule" });
+        text(b.message);
+      }
+      continue;
+    }
     if (b.kind === "Planetarium") {
       const { skyElements } = await import("./planetarium");
       elements.push(...skyElements(b));

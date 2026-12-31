@@ -195,6 +195,64 @@ test("Pocket Planetarium previews only the selected three sky prints", async ({
     await page.getByText("Back to editing").click();
   }
 });
+test("random comics preserve notes and the last good pick when shuffling fails", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 360, height: 812 });
+  const canvas = createCanvas(360, 300);
+  const ctx = canvas.getContext("2d");
+  ctx.fillStyle = "white";
+  ctx.fillRect(0, 0, 360, 300);
+  ctx.strokeRect(10, 10, 340, 280);
+  const image = canvas.toDataURL("image/png");
+  const previous: number[] = [];
+  await page.route("**/api/comic", (route) => {
+    previous.push(route.request().postDataJSON().previous);
+    if (previous.length === 3)
+      return route.fulfill({ status: 502, json: { error: "Try again" } });
+    return route.fulfill({
+      json: {
+        num: previous.length,
+        title: "Example",
+        image,
+        alt: "Bonus line",
+        proof: "a".repeat(64),
+      },
+    });
+  });
+  await page.route("**/api/send", (route) =>
+    route.fulfill({ status: 201, json: {} }),
+  );
+  await page.goto("/");
+  await page.getByRole("link", { name: /Miniature Comic Strips/ }).click();
+  await expect(page.getByText("Review comic")).toBeDisabled();
+  await page.getByText("Pick random", { exact: true }).click();
+  await expect(page.getByAltText("xkcd: Example")).toBeVisible();
+  expect(
+    await page.evaluate(() => document.documentElement.scrollWidth),
+  ).toBeLessThanOrEqual(360);
+  await page.getByLabel("Personal message").fill("For you");
+  await page.getByLabel("Print hover text").check();
+  await page.getByText("Shuffle", { exact: true }).click();
+  await expect(page.getByText("#2 · Example")).toBeVisible();
+  await page.getByText("Shuffle", { exact: true }).click();
+  await expect(page.getByRole("main").getByRole("alert")).toHaveText("Try again");
+  expect(previous).toEqual([0, 1, 2]);
+  await page.getByText("Review comic").click();
+  await expect(page.locator(".slip canvas")).toBeVisible();
+  expect(
+    await page.evaluate(() => document.documentElement.scrollWidth),
+  ).toBeLessThanOrEqual(360);
+  const request = page.waitForRequest("**/api/send");
+  await page.getByText("Send comic", { exact: true }).click();
+  expect((await request).postDataJSON().letter.blocks[0]).toMatchObject({
+    num: 2,
+    image,
+    includeAlt: true,
+    message: "For you",
+  });
+  await expect(page.getByText("Your comic is on its way.")).toBeVisible();
+});
 test("responsive postal forms", async ({ page }, info) => {
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
@@ -210,6 +268,7 @@ test("responsive postal forms", async ({ page }, info) => {
       "/music-memories",
       "/location-souvenirs",
       "/pocket-planetarium",
+      "/miniature-comics",
       "/send/time-capsule",
       "/send/surprise",
     ]) {
@@ -220,7 +279,22 @@ test("responsive postal forms", async ({ page }, info) => {
         `${path} ${width}`,
       ).toBeLessThanOrEqual(width);
       if (path === "/") {
-        await expect(page.locator(".card")).toHaveCount(7);
+        await expect(page.locator(".home a h2")).toHaveText([
+          "Letter",
+          "Doodle",
+          "Postcard",
+          "Surprise",
+          "Music Memories",
+          "Location Souvenirs",
+          "Pocket Planetarium",
+          "Miniature Comic Strips",
+        ]);
+        await expect(page.locator(".card .num")).toHaveText([
+          "01",
+          "02",
+          "03",
+          "04",
+        ]);
         await page.screenshot({
           path: info.outputPath(`home-${width}.png`),
           fullPage: true,

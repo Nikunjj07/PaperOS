@@ -8,6 +8,7 @@ import {
   Disc3,
   MapPinned,
   Orbit,
+  PanelsTopLeft,
 } from "lucide-react";
 import Link from "next/link";
 import { Brand } from "./Header";
@@ -258,6 +259,11 @@ export default function Dashboard() {
                   <Orbit />
                   <h3>Pocket Planetarium</h3>
                   <small>Create a sky print →</small>
+                </Link>
+                <Link className="panel appLink" href="/miniature-comics">
+                  <PanelsTopLeft />
+                  <h3>Miniature Comic Strips</h3>
+                  <small>Pick a random xkcd comic →</small>
                 </Link>
                 {upcoming.map((name) => (
                   <article className="panel" key={name}>

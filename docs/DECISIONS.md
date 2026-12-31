@@ -1,5 +1,9 @@
 # Decisions — 2026-12-29
 
+## Miniature Comic Strips
+
+Only the server contacts xkcd.com and imgs.xkcd.com. Limit redirects, payload size, decoded pixels and elapsed time. Try three random numbers, then up to two random compact examples if needed. Exclude the previous pick. Screen for aspect ratio, width and dark coverage; senders still judge lettering. The server authenticates the selected PNG and credit together before intake. The private snapshot follows the version-1 letter workflow, so printing never depends on a second xkcd request. No new secrets, schema migration or printer commands.
+
 ## Pocket Planetarium
 
 Star Map defaults to Light. Dark uses alternating device pixels inside the sky circle with white stars and linework. Optional curved constellation labels and bright star names are limited to avoid crowding. Rings identify planets geometrically above the horizon, regardless of daylight. Sky print appearance is saved with the block. Moon surface markings are procedural illustrations of approximate maria and craters. Solar System Snapshot uses miniature planets with optional names where space permits. None of these options change printer depth, mode, or timing.

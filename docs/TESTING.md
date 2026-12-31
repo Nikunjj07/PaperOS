@@ -1,5 +1,7 @@
 # Verification
 
+Miniature Comic Strips: unit fixtures cover attribution binding, source restrictions, wide strips, bounded retries and hover text. Browser fixtures exercise picking, shuffling, preserving a note after failure and reviewing at 360 px. With hosted test authorization, append `Comic` after `--live` in the verification command below for a disposable mailbox round trip. The [digital proof](comic-proof.png) is a monochrome adaptation of [Pando](https://xkcd.com/2715/) by Randall Munroe ([CC BY-NC 2.5](https://creativecommons.org/licenses/by-nc/2.5/)).
+
 Pocket Planetarium: regenerate the digital proof with `npx tsx@4.21.0 scripts/planetarium-proof.ts docs/planetarium-light-dark-illustrated.png`. The four samples show both Star Map themes, Moon Memory and Solar System Snapshot with names for 2024-02-14 21:42 UTC+05:30 in Jaipur. Paper edges are simulated. Tests cover lunar phases, latitude, equivalent instants, dark raster coverage at three margins, appearance validation, optional planet labels and mobile review. Check physical clarity and print-head temperature separately.
 
 Browser fixtures decode the mailbox QR, load sender and archive downloads as PNG and PDF, verify paper dimensions, and test the favourite filter. The hosted verification script below accepts an optional quoted sky template after `--live`, and checks saved stationery plus favourite add/filter/remove.

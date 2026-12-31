@@ -457,6 +457,65 @@ export default function Editor({
       <Photo change={(image) => change({ ...b, image })} />
     ) : null;
   switch (b.kind) {
+    case "Comic":
+      return (
+        <>
+          {b.num > 0 && (
+            <>
+              <h3 aria-live="polite">
+                #{b.num} · {b.title}
+              </h3>
+              <figure className="comic-sample">
+                <Image
+                  unoptimized
+                  src={b.image}
+                  alt={`xkcd: ${b.title}`}
+                  width={360}
+                  height={360}
+                  className="w-full h-auto"
+                />
+                <figcaption>
+                  <small>
+                    <a
+                      className="underline"
+                      href={`https://xkcd.com/${b.num}/`}
+                      target="_blank"
+                      rel="noreferrer"
+                    >
+                      xkcd by Randall Munroe
+                    </a>
+                  </small>
+                </figcaption>
+              </figure>
+            </>
+          )}
+          {b.alt && (
+            <>
+              <label className="row">
+                <input
+                  type="checkbox"
+                  checked={b.includeAlt}
+                  onChange={(e) =>
+                    change({ ...b, includeAlt: e.target.checked })
+                  }
+                />
+                Print hover text
+              </label>
+              <details>
+                <summary>Read hover text</summary>
+                <p>{b.alt}</p>
+              </details>
+            </>
+          )}
+          <Field
+            label="Personal message (optional)"
+            rows={3}
+            value={b.message}
+            limit={limits.message}
+            onChange={(message) => change({ ...b, message })}
+          />
+        </>
+      );
     case "Planetarium":
       return <SkyFields b={b} change={change} />;
     case "Souvenir":

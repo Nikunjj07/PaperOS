@@ -1,5 +1,15 @@
 # Progress
 
+## Miniature Comic Strips
+
+Production build, lint, typecheck and dependency audit passed. Seven browser scenarios passed initially. After scoping the Shuffle error assertion to the main content, both the comic scenario and six-width responsive check passed on the rebuilt mobile layout.
+
+Added random xkcd picks, shuffle, optional hover text, a note, mobile artwork and credited thermal output. The hosted disposable mailbox passed 13 checks including private artwork recovery, simulated confirmation, favourites and cleanup. Live xkcd picks in local mobile Chrome returned #3333 and #2715. Saved a 384-dot proof of #2715. All 40 unit tests passed. Physical readability and production deployment remain pending.
+
+## Homepage
+
+Removed the standalone Photograph, Music and Time Capsule cards. Letter, Doodle, Postcard and Surprise now use numbers 01–04, with a two-column layout on tablets and phones. The responsive test checks all four cards and four dedicated app titles at six widths.
+
 ## Mailbox and stationery
 
 Added a downloadable public mailbox QR, owner-only archive favourites and filtering, local PNG and 56 mm PDF exports in review and archive, custom headings, three decorative trims and three border choices. Added a third 48-dot feed step (~6 mm more). Build, typecheck, lint, audit, 36 unit tests and seven browser scenarios passed. Applied the archive migration to hosted PaperOS; confirmed anonymous RPC denial and favourite add/filter/remove with an isolated Star Map. Hardware measurements remain pending.

@@ -1,16 +1,20 @@
 import Link from "next/link";
-import { ArrowUpRight, Heart, Disc3, MapPinned, Orbit } from "lucide-react";
+import {
+  ArrowUpRight,
+  Heart,
+  Disc3,
+  MapPinned,
+  Orbit,
+  PanelsTopLeft,
+} from "lucide-react";
 import { Header } from "@/components/Header";
 import { Art, Postmarks } from "@/components/Art";
 const cards = [
-  ["Letter", "Write something you’d like me to read."],
-  ["Photograph", "Share a moment from your life."],
-  ["Doodle", "Draw me something, anything."],
-  ["Postcard", "Send a little piece of where you are."],
-  ["Music", "Share a song that reminds you of something."],
-  ["Time Capsule", "Write today, deliver sometime in the future."],
-  ["Surprise", "Mix and match everything together."],
-];
+  ["Letter", "Write something you’d like me to read.", 0],
+  ["Doodle", "Draw me something, anything.", 2],
+  ["Postcard", "Send a little piece of where you are.", 3],
+  ["Surprise", "Mix and match everything together.", 6],
+] as const;
 export default function Home() {
   return (
     <>
@@ -29,7 +33,7 @@ export default function Home() {
           <i />
         </div>
         <div className="cards">
-          {cards.map(([title, desc], id) => (
+          {cards.map(([title, desc, art], id) => (
             <Link
               href={"/send/" + title.toLowerCase().replace(" ", "-")}
               key={title}
@@ -39,7 +43,7 @@ export default function Home() {
               <span className="arrow">
                 <ArrowUpRight size={17} />
               </span>
-              <Art id={id} />
+              <Art id={art} />
               <h2>{title}</h2>
               <p>{desc}</p>
             </Link>
@@ -78,6 +82,17 @@ export default function Home() {
               Keep a star map, a Moon phase or the planets from a special
               moment.
             </p>
+          </div>
+          <ArrowUpRight className="shrink-0" />
+        </Link>
+        <Link
+          href="/miniature-comics"
+          className="panel flex items-center gap-4 mt-4"
+        >
+          <PanelsTopLeft size={44} className="shrink-0 text-[var(--red)]" />
+          <div className="flex-1">
+            <h2>Miniature Comic Strips</h2>
+            <p>Pick a random xkcd comic and send it with a note.</p>
           </div>
           <ArrowUpRight className="shrink-0" />
         </Link>

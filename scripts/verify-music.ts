@@ -4,6 +4,7 @@ import { isDeepStrictEqual } from "node:util";
 import sharp from "sharp";
 import { backend, Problem } from "../src/lib/server";
 import { send, hydrate } from "../src/lib/media";
+import { randomComic } from "../src/lib/comics";
 import { draft, fresh, skyDefaults, skyTemplates } from "../src/lib/letters";
 
 let stage = "configuration";
@@ -59,7 +60,16 @@ async function verify() {
     image: "data:image/png;base64," + png.toString("base64"),
   };
   const template = skyTemplates.find((t) => t === process.argv[3]);
-  if (process.argv[3] && !template) throw Error("Unknown template");
+  const comic =
+    process.argv[3] === "Comic"
+      ? {
+          ...fresh("Comic"),
+          ...(await randomComic(0)),
+          includeAlt: true,
+          message: "Fixture",
+        }
+      : null;
+  if (process.argv[3] && !template && !comic) throw Error("Unknown template");
   const star = template === "Star Map";
   const sky = {
     ...fresh("Planetarium"),
@@ -76,13 +86,13 @@ async function verify() {
   const body = {
     key,
     letter: {
-      ...draft(template ? "Planetarium" : "Music"),
+      ...draft(comic ? "Comic" : template ? "Planetarium" : "Music"),
       stationery: "Starlight",
       border: true,
       borderStyle: "Dotted",
       heading: "Fixture",
       scheduled: new Date(Date.now() + 86400000).toISOString(),
-      blocks: [template ? sky : track],
+      blocks: [comic ?? (template ? sky : track)],
     },
   };
   const fingerprint = createHash("sha256")
@@ -148,22 +158,29 @@ async function verify() {
         return false;
       const block = content.blocks[0];
       if (template) return isDeepStrictEqual(block, sky);
-      if (block.kind !== "Music") return false;
+      if (block.kind !== "Music" && block.kind !== "Comic") return false;
+      const expected = comic ?? track;
       const pixels = await sharp(
         Buffer.from(block.image.split(",")[1], "base64"),
       )
         .raw()
         .toBuffer();
       return (
-        isDeepStrictEqual({ ...block, image: track.image }, track) &&
-        pixels.equals(await sharp(png).raw().toBuffer())
+        isDeepStrictEqual({ ...block, image: expected.image }, expected) &&
+        pixels.equals(
+          await sharp(Buffer.from(expected.image.split(",")[1], "base64"))
+            .raw()
+            .toBuffer(),
+        )
       );
     };
     check(
       await verifyContent(winner),
-      template
-        ? `Claimed ${template} fields and appearance`
-        : "Claimed receipt fields and private cover pixels",
+      comic
+        ? "Claimed comic, hover text, note and private pixels"
+        : template
+          ? `Claimed ${template} fields and appearance`
+          : "Claimed receipt fields and private cover pixels",
     );
     if (!template) {
       const [path] = paths;

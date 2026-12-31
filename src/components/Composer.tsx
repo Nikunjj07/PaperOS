@@ -1,7 +1,14 @@
 "use client";
 import { useState, useRef, useEffect } from "react";
 import Link from "next/link";
-import { ArrowLeft, ArrowDown, ArrowUp, Trash2, Send } from "lucide-react";
+import {
+  ArrowLeft,
+  ArrowDown,
+  ArrowUp,
+  Trash2,
+  Send,
+  Shuffle,
+} from "lucide-react";
 import { Header } from "./Header";
 import Editor, { Field } from "./Editor";
 import {
@@ -44,22 +51,52 @@ export default function Composer({
   });
   const souvenir = initial === "Souvenir";
   const sky = initial === "Planetarium";
-  const item = sky
-    ? "sky print"
-    : souvenir
-      ? "souvenir"
-      : receipt
-        ? "receipt"
-        : "letter";
-  const title = sky
-    ? "Pocket Planetarium"
-    : souvenir
-      ? "Location Souvenirs"
-      : receipt
-        ? "Music Memories"
-        : capsule
-          ? "Time Capsule"
-          : initial;
+  const first = letter.blocks[0];
+  const comic = first?.kind === "Comic" ? first : null;
+  const [picking, pick] = useState(false);
+  const [comicError, comicWarn] = useState("");
+  async function shuffle() {
+    if (!comic || picking) return;
+    pick(true);
+    comicWarn("");
+    try {
+      const art = await api<
+        Pick<typeof comic, "num" | "title" | "image" | "alt" | "proof">
+      >("comic", { previous: comic.num });
+      set((prev) => ({
+        ...prev,
+        blocks: prev.blocks.map((b) =>
+          b.kind === "Comic" ? { ...b, ...art } : b,
+        ),
+      }));
+      measure(0);
+      warn("");
+    } catch (e) {
+      comicWarn(e instanceof Error ? e.message : "Try picking again.");
+    } finally {
+      pick(false);
+    }
+  }
+  const item = comic
+    ? "comic"
+    : sky
+      ? "sky print"
+      : souvenir
+        ? "souvenir"
+        : receipt
+          ? "receipt"
+          : "letter";
+  const title = comic
+    ? "Miniature Comic Strips"
+    : sky
+      ? "Pocket Planetarium"
+      : souvenir
+        ? "Location Souvenirs"
+        : receipt
+          ? "Music Memories"
+          : capsule
+            ? "Time Capsule"
+            : initial;
   const [ids, identify] = useState(["first"]);
   const [prefs, configure] = useState(defaults);
   const [anonymous, anon] = useState(false),
@@ -124,7 +161,7 @@ export default function Composer({
   async function submit() {
     if (sending.current) return;
     warn("");
-    if (scheduled && !(Date.parse(date) > Date.now()))
+    if (scheduled && !Number.isFinite(Date.parse(date)))
       return warn("Select a future date and time.");
     if (
       souvenir &&
@@ -174,6 +211,12 @@ export default function Composer({
           All formats
         </Link>
         <h1>{review ? `Review your ${item}` : title}</h1>
+        {comic && !review && (
+          <p>
+            Pick a random xkcd comic. Check the lettering in the preview, then
+            shuffle or send it with a note.
+          </p>
+        )}
         {sky && !review && (
           <p>Choose a moment and see what the sky looked like on paper.</p>
         )}
@@ -189,6 +232,27 @@ export default function Composer({
         <div className="compose">
           <section className="panel stack">
             <div className="stack" hidden={review}>
+              {comic && (
+                <>
+                  <button
+                    className="primary"
+                    disabled={picking}
+                    onClick={shuffle}
+                  >
+                    <Shuffle size={18} />
+                    {picking
+                      ? "Finding a comic…"
+                      : comic.num
+                        ? "Shuffle"
+                        : "Pick random"}
+                  </button>
+                  {comicError && (
+                    <p className="error" role="alert">
+                      {comicError}
+                    </p>
+                  )}
+                </>
+              )}
               {capsule && (
                 <label>
                   What goes inside?
@@ -422,8 +486,8 @@ export default function Composer({
               <>
                 <h2>Ready to send?</h2>
                 <p>
-                  {sky || souvenir || receipt ? title : letter.format} ·{" "}
-                  {letter.sender.trim() || "Anonymous"}
+                  {sky || souvenir || receipt || comic ? title : letter.format}{" "}
+                  · {letter.sender.trim() || "Anonymous"}
                 </p>
                 <p>
                   Delivery:{" "}
@@ -452,7 +516,13 @@ export default function Composer({
             )}
             <button
               className="primary"
-              disabled={busy || !height || !prefs.accepting}
+              disabled={
+                busy ||
+                picking ||
+                (comic !== null && !comic.image) ||
+                !height ||
+                !prefs.accepting
+              }
               onClick={submit}
             >
               <Send size={17} />
@@ -481,12 +551,43 @@ export default function Composer({
                 </a>
               </small>
             )}
-            <div className="slip" ref={preview} />
+            {comic && (
+              <small className="text-center">
+                <a
+                  className="underline"
+                  target="_blank"
+                  rel="noreferrer"
+                  href={
+                    comic.num
+                      ? `https://xkcd.com/${comic.num}/`
+                      : "https://xkcd.com/"
+                  }
+                >
+                  xkcd{comic.num ? ` #${comic.num}` : ""}
+                </a>{" "}
+                by Randall Munroe ·{" "}
+                <a
+                  className="underline"
+                  target="_blank"
+                  rel="noreferrer"
+                  href="https://creativecommons.org/licenses/by-nc/2.5/"
+                >
+                  CC BY-NC 2.5
+                </a>
+              </small>
+            )}
+            <div
+              className="slip"
+              hidden={!!comic && !comic.image}
+              ref={preview}
+            />
             {review && !!height && <Downloads preview={preview} />}
             <small aria-live="polite">
-              {height
-                ? `${lengthMM(height).toFixed(1)} mm + ~${feed} mm feed${prefs.nativeGray && prefs.printType === "image" ? " · 16 shades + ~2 mm lead-in" : ""}`
-                : previewError || "Preparing preview…"}
+              {comic && !comic.image
+                ? "Pick a comic to see it on paper."
+                : height
+                  ? `${lengthMM(height).toFixed(1)} mm + ~${feed} mm feed${prefs.nativeGray && prefs.printType === "image" ? " · 16 shades + ~2 mm lead-in" : ""}`
+                  : previewError || "Preparing preview…"}
             </small>
           </aside>
         </div>

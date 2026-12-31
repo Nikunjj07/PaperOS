@@ -1,4 +1,7 @@
 # Acceptance plan
+- [x] Keep four illustrated format cards and dedicated app links on the homepage, preserving old sending URLs.
+- [x] Add random xkcd strips with optional hover text and note; verify hosted private archive retrieval.
+- [ ] Check comic lettering on paper with the owner.
 - [x] Add selectable light and dark star charts, miniature planets and illustrated lunar terrain; regenerate the thermal proof.
 - [x] Add Star Map, Moon Memory and Solar System Snapshot with a digital paper proof.
 - [x] Verify Pocket Planetarium on hosted Supabase and add stationery, QR sharing, favourites, downloads and extra feed.
