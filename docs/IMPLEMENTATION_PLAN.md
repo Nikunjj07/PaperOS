@@ -1,6 +1,6 @@
 # Acceptance plan
 - [x] Allow back-to-back sends with per-invitation daily, weekly and total limits, editable presets and a shared 20-letter cap per IST day.
-- [ ] After approval, install the sending limits migration and verify against a disposable hosted mailbox before publishing the UI.
+- [x] Confirm the sending limits migration and verify against a disposable hosted mailbox before publishing the UI.
 - [x] Require invitation access for immediate and scheduled submissions while retaining public creation and downloads.
 - [x] Apply the invitation migration, verify the disposable hosted flow and deploy the app together.
 - [x] Group eight illustrated homepage cards in two collections, preserving all sending URLs.

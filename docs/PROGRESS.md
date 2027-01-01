@@ -2,7 +2,11 @@
 
 ## Sending limits
 
-Removed the wait between sends. Added six presets and optional daily, weekly and lifetime limits to invitation creation and editing. The default remains three letters per day; the shared mailbox cap is 20 per IST day. No hosted migration, deployment or physical print for this change. Printer code unchanged.
+Published `8ff26d6` to letters.nikunjkabra.me on Vercel deployment `dpl_DnKmHTF5LMgHBdNvWYXtZgVDB9ZC`. A second disposable hosted mailbox accepted two consecutive scheduled entries and blocked the third at its lifetime cap. Cleanup passed. Live guest checks confirmed the invitation gate, public PNG/PDF downloads, send denial (403) and owner-only limit changes (401). The deployed sender view displayed all three limits with a simulated access response.
+
+Removed the wait between sends. Added six presets and optional daily, weekly and lifetime limits to invitation creation and editing. The default remains three letters per day; the shared mailbox cap is 20 per IST day. Printer code unchanged.
+
+Confirmed `20270101010000_sending_limits.sql` already installed on hosted PaperOS with no pending migrations. An isolated hosted Star Map submission allowed an immediate second reservation, then enforced a weekly limit of one after editing. Revocation, scheduling, duplicate handling, claim, simulated confirmation, archive, favourites and cleanup passed. No physical print.
 
 Local verification: 42 unit tests, all nine browser scenarios, production build, lint, type checking, formatting and the production dependency audit passed. Browser tests verified presets, edits, replacement, back-to-back sends, daily, weekly and lifetime errors, and continued downloads. A separate PGlite clock simulation with the database in Los Angeles verified exact retry times across midnight IST, the Monday weekly reset and a lifetime cap that persisted the following week. Checked custom fields in Chrome at 320, 390, 768 and 1280 px using a sample invitation.
 

@@ -1,5 +1,5 @@
 # Deployment
-Sending limits: apply `20270101010000_sending_limits.sql` after the invitations migration and before deploying the limits UI. No new configuration. The migration preserves existing access and sets three letters per day with no weekly or lifetime cap for existing invitations. The mailbox cap includes letters already accepted today. Invitation counters start at zero because earlier letters have no invitation identifier.
+Sending limits: `20270101010000_sending_limits.sql` is installed on hosted PaperOS. For a fresh database apply it after the invitations migration and before deploying the limits UI. No new configuration. The migration preserves existing access and sets three letters per day with no weekly or lifetime cap for existing invitations. The mailbox cap includes letters already accepted today. Invitation counters start at zero because earlier letters have no invitation identifier.
 
 Production: https://letters.nikunjkabra.me (Vercel project `paperos`, Next.js, Node 24, pnpm, CLI deployment). Fallback: https://paperos-weld.vercel.app. Public creation is at `/`; `/dashboard` requires owner sign-in on each hostname. [Mailbox QR](paperos-mailbox-qr.png) points to the custom URL. Namecheap hosts DNS; only `letters` uses the Vercel CNAME. Keep the portfolio's apex, www and nameservers unchanged.
 
