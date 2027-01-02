@@ -1,6 +1,8 @@
 # Progress
 
-## Preview download placement — local
+## Preview download placement — released 3 January 2027
+
+Published `3ae3300` on `dpl_AZgAReoYT2JapNiGTaPe4Jynscjz`. On letters.nikunjkabra.me the Morning Post length appeared 33 px below the canvas and both download buttons 72 px below it at 1068×768 and 360×810. PNG and PDF downloads succeeded at both sizes.
 
 Prevented scrollable previews from shrinking the paper under the length and export controls. Verified the controls start below the rendered canvas at 1068×600 and 360×810. Production build, targeted lint, letter and newspaper download scenarios passed.
 
