@@ -1,12 +1,16 @@
 # Progress
 
-## The Paper Post — local
+## The Paper Post — released 2 January 2027
+
+Published `a0eabc6` on `dpl_363thBqyzsi59rFBrMWSjTvF7VRB` at https://letters.nikunjkabra.me/daily-newspaper. Applied `20270102010000_newspaper.sql` and confirmed no pending migrations. Public database credentials were denied; server access passed. Switched Slow Times to Good News Network after Positive News returned 403. All four public issues loaded with no missing sources, appeared on the calendar and returned identical signed content on repeat. Mobile Chrome rendered all four at 384 dots, 1482–1807 rows, without horizontal overflow. The private Gazette exported PNG and PDF. Guest send returned 403, stats and continuation 401, and the dashboard redirected to login. Vercel CLI's temporary automation bypass was revoked and removal verified.
+
+A disposable hosted Personal Gazette passed scheduling, deduplication, exclusive claim, strip continuation, simulated confirmation, archive, favourites and cleanup. No physical print.
 
 Final production rebuild and both newspaper browser scenarios passed, including the simulated multi-strip owner transfer and manual continuation prompt. The transfer left the archived count unchanged. All four mailbox tests passed after tightening the snapshot constraint to reject nested notes and mismatched issue keys.
 
 Added `/daily-newspaper`, the dashboard printing shortcut, five illustrated editions, Sunday specials, numbered stamps, public issue snapshots, private journal fields, downloads and invited delivery. Reused the private attachment and confirmation flow. Long newspapers render as one proof and split into manually approved transfers.
 
-Reviewed desktop and 360 px mobile screenshots of the homepage, edition picker and Personal Gazette. The full 11-scenario browser suite passed on the first production build. All 49 isolated unit tests passed with two workers, including digital QR decoding and repeatable stamp artwork. Lint, type checking and the production dependency audit passed. Hosted Supabase, live sources and physical newspaper prints remain unverified; no deployment.
+Reviewed desktop and 360 px mobile screenshots of the homepage, edition picker and Personal Gazette. The full 11-scenario browser suite passed on the first production build. All 49 isolated unit tests passed with two workers, including digital QR decoding and repeatable stamp artwork. Lint, type checking and the production dependency audit passed. After switching the feed, the six newspaper tests, targeted lint, type checking and Vercel build passed.
 
 ## Delhi location examples
 

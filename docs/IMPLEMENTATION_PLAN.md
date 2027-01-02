@@ -1,7 +1,7 @@
 # Acceptance plan
 - [x] Build The Paper Post: edition cards, source attribution, dated snapshots, local Personal Gazette, downloads, invited sending and manual printing.
-- [ ] After approval, migrate hosted Supabase, verify snapshot recall and private delivery in isolation, then release.
-- [ ] Review real source availability, QR scans, legibility, feed and multi-strip recovery on the SC03h.
+- [x] Migrate hosted Supabase, release, verify live sources, snapshot recall and isolated private mailbox flow.
+- [ ] Review physical QR scans, legibility, feed and multi-strip recovery on the SC03h.
 - [x] Share the Delhi search example across Location Souvenirs and Pocket Planetarium and refresh the digital proof.
 - [x] Allow back-to-back sends with per-invitation daily, weekly and total limits, editable presets and a shared 20-letter cap per IST day.
 - [x] Confirm the sending limits migration and verify against a disposable hosted mailbox before publishing the UI.

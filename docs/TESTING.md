@@ -1,5 +1,7 @@
 # Verification
 
+For an authorised hosted newspaper test, use `npx tsx@4.21.0 --env-file=.env.local scripts/verify-music.ts --live Newspaper`. The script creates a disposable mailbox and a synthetic Personal Gazette, checks the `continue_strip` RPC during a simulated transfer and cleans up the fixture. It never connects to Bluetooth or publishes journal notes.
+
 To rerun the newspaper checks, build with `pnpm build`, then run `pnpm exec playwright test -g newspaper`. The browser fixture uses a loopback Supabase contract and simulated Bluetooth. `pnpm exec vitest run tests/unit --maxWorkers=2 --testTimeout=15000` limits CPU contention during canvas tests. The SQL tests include a public-edition row with nested private notes and require PostgreSQL to reject it.
 
 The Paper Post: use isolated RSS, weather, currency, Wikipedia and xkcd fixtures. Check all five mastheads, IST numbering and Sundays, missing sources, snapshot replay, tamper rejection, private attachments and byte-for-byte strip reconstruction in both raster modes. Browser fixtures cover the calendar, local journal, downloads, invitation gate, scheduling and owner controls. PGlite enforces archive access, immutable rows, live print tokens, stale recovery and confirmation. On real paper, verify the QR links, upside-down answer, handwritten lines and tear-off fortune, then try a multi-strip issue with manual cooling checks. Confirm only after inspecting every strip.

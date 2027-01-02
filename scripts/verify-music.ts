@@ -5,6 +5,7 @@ import sharp from "sharp";
 import { backend, Problem } from "../src/lib/server";
 import { send, hydrate } from "../src/lib/media";
 import { randomComic } from "../src/lib/comics";
+import { privatePaper } from "../src/lib/newspaper";
 import { issueCode, newSession } from "../src/lib/invitations";
 import { draft, fresh, skyDefaults, skyTemplates } from "../src/lib/letters";
 
@@ -70,7 +71,15 @@ async function verify() {
           message: "Fixture",
         }
       : null;
-  if (process.argv[3] && !template && !comic) throw Error("Unknown template");
+  const newspaper =
+    process.argv[3] === "Newspaper"
+      ? {
+          kind: "Newspaper",
+          paper: privatePaper("2027-01-01", ["Fixture", "", "", "", ""]),
+        }
+      : null;
+  if (process.argv[3] && !template && !comic && !newspaper)
+    throw Error("Unknown template");
   const star = template === "Star Map";
   const sky = {
     ...fresh("Planetarium"),
@@ -87,13 +96,17 @@ async function verify() {
   const body = {
     key,
     letter: {
-      ...draft(comic ? "Comic" : template ? "Planetarium" : "Music"),
-      stationery: "Starlight",
-      border: true,
-      borderStyle: "Dotted",
-      heading: "Fixture",
+      ...(newspaper
+        ? draft("Newspaper")
+        : {
+            ...draft(comic ? "Comic" : template ? "Planetarium" : "Music"),
+            stationery: "Starlight",
+            border: true,
+            borderStyle: "Dotted",
+            heading: "Fixture",
+          }),
       scheduled: new Date(Date.now() + 86400000).toISOString(),
-      blocks: [comic ?? (template ? sky : track)],
+      blocks: [newspaper ?? comic ?? (template ? sky : track)],
     },
   };
   const fingerprint = createHash("sha256")
@@ -159,7 +172,7 @@ async function verify() {
     check(
       stats.scheduled === 1 &&
         stats.available === 0 &&
-        paths.size === (template ? 0 : 1),
+        paths.size === (template || newspaper ? 0 : 1),
       "Scheduling and duplicate handling",
     );
     const denied = (code: number) => (e: unknown) =>
@@ -186,6 +199,7 @@ async function verify() {
     if (!winner) throw Error();
     const verifyContent = async (data: Record<string, unknown>) => {
       const { content } = await hydrate(db, data);
+      if (newspaper) return isDeepStrictEqual(content.blocks[0], newspaper);
       if (
         content.stationery !== "Starlight" ||
         !content.border ||
@@ -213,13 +227,15 @@ async function verify() {
     };
     check(
       await verifyContent(winner),
-      comic
-        ? "Claimed comic, hover text, note and private pixels"
-        : template
-          ? `Claimed ${template} fields and appearance`
-          : "Claimed receipt fields and private cover pixels",
+      newspaper
+        ? "Claimed private newspaper"
+        : comic
+          ? "Claimed comic, hover text, note and private pixels"
+          : template
+            ? `Claimed ${template} fields and appearance`
+            : "Claimed receipt fields and private cover pixels",
     );
-    if (!template) {
+    if (!template && !newspaper) {
       const [path] = paths;
       const publicRead = await fetch(
         db.storage.getPublicUrl(path).data.publicUrl,
@@ -232,6 +248,7 @@ async function verify() {
     }
     const token = winner.token;
     await db.op("start", { token });
+    if (newspaper) await db.op("continue", { token });
     const before = await db.op("archive", { offset: 0 });
     check(
       Array.isArray(before.items) &&
