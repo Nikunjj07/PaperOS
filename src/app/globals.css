@@ -593,6 +593,120 @@ input.sr-only {
 .comic-sample {
   display: none;
 }
+.news-link {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 12px 24px;
+  margin: 30px auto 0;
+  padding: 18px;
+  background: var(--paper);
+  border-block: 4px double #bda98b;
+}
+.news-link svg,
+.news-link:hover h2 {
+  color: var(--red);
+}
+.news-title,
+.news-empty {
+  text-align: center;
+}
+.news-title h1 {
+  font-size: clamp(36px, 6vw, 66px);
+  letter-spacing: -0.055em;
+}
+.news-title p,
+.news-link > span + span {
+  font: 22px Caveat;
+}
+.editions {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 10px;
+}
+.editions button {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-start;
+  padding: 16px 10px;
+  gap: 8px;
+}
+.editions strong {
+  font: 21px/1.12 var(--serif);
+  letter-spacing: -0.03em;
+  text-wrap: balance;
+}
+.editions small {
+  font-size: 13px;
+  font-weight: 400;
+  text-wrap: balance;
+}
+.editions canvas,
+.news-empty canvas {
+  width: 98px;
+  max-width: 100%;
+  margin: auto auto 4px;
+}
+.editions canvas {
+  margin-top: 0;
+}
+.editions button[aria-pressed="true"] {
+  background: #fff6df;
+  outline: 1px dashed #ad7860;
+  outline-offset: -6px;
+}
+.news-empty {
+  width: min(100%, 310px);
+  padding: 35px 16px;
+  background: #fff;
+  box-shadow: 0 3px 10px #402c191a;
+}
+.news-empty hr,
+.newsstand details p {
+  margin-block: 14px;
+}
+.newsstand details a {
+  text-decoration: underline;
+  color: var(--red);
+}
+.newsstand summary {
+  cursor: pointer;
+}
+.issue-calendar {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 3px;
+  text-align: center;
+}
+.issue-calendar button {
+  padding: 0;
+  min-height: 36px;
+}
+.issue-calendar button:disabled {
+  border-color: transparent;
+}
+@media (max-width: 850px) {
+  .editions {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .editions button:last-child {
+    grid-column: 1/-1;
+  }
+  .editions button {
+    padding: 12px;
+  }
+  .editions canvas {
+    width: 72px;
+  }
+  .editions strong {
+    font-size: 19px;
+  }
+  .news-link > span + span {
+    order: 1;
+    width: 100%;
+  }
+}
 @media (max-width: 760px) {
   .comic-sample {
     display: block;

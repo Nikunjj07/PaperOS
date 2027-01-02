@@ -1,5 +1,7 @@
 # Letters from Everywhere
 
+The Paper Post (`/daily-newspaper`) adds a daily English newspaper alongside the eight format cards. Select The Morning Post, The Curious Times, The Slow Times, The Afternoon Nonsense or The Personal Gazette. Weather uses a ten-city picker defaulting to Delhi. Previous issues opens a calendar of saved public editions. Journal fields are optional and stay local until explicitly sent or exported. The dashboard Newspaper tab supports direct manual printing and an optional private mailbox count.
+
 Music blocks accept full HTTPS Spotify track links, including localized links and share parameters. The editor looks up the title, artists, album, year and duration, with optional cover inclusion. Fields remain editable. Playlists, albums and other supported providers use manual entry. Lyrics, timestamps and personal messages are always sender supplied.
 PaperOS turns digital notes into physical discoveries on a Spenco CR40 SC03h (56 mm stock; 384 dots, ~8/mm, 12 dots padding, 1600 rows default). Windows Chrome/Edge and Android Chrome. Warm paper, vintage postal illustrations, restrained serif typography, touch and keyboard support.
 

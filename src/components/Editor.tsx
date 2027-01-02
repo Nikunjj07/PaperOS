@@ -1,7 +1,13 @@
 import { Photo, Doodle } from "./Media";
 import SkyFields from "./SkyFields";
 import { type Block, limits, templates, coordinates } from "@/lib/letters";
-import { findPlaces, streets, snapshot, type Place } from "@/lib/street-map";
+import {
+  findPlaces,
+  placePlaceholder,
+  streets,
+  snapshot,
+  type Place,
+} from "@/lib/street-map";
 import { units } from "@/lib/render";
 import {
   useEffect,
@@ -382,7 +388,7 @@ function SouvenirFields({
           <input
             value={query}
             maxLength={140}
-            placeholder="Jaipur or 26.9124, 75.7873"
+            placeholder={placePlaceholder}
             onChange={(e) => {
               setQuery(e.target.value);
               list([]);

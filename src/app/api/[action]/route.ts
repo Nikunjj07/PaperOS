@@ -7,6 +7,8 @@ import { preferences, defaults } from "@/lib/letters";
 import { lookupTrack } from "@/lib/spotify-server";
 import { trackIdPattern } from "@/lib/spotify";
 import { randomComic } from "@/lib/comics";
+import { newspaper } from "@/lib/newspaper-server";
+import { citySchema, hasWeather, publicEdition } from "@/lib/newspaper";
 import { defaultLimits } from "@/lib/sending-limits";
 import {
   senderCookie,
@@ -92,6 +94,28 @@ export async function POST(
       return reply({});
     }
     const db = backend();
+    if (action === "newspaper") return reply(await newspaper(db, body));
+    if (action === "issues") {
+      const { edition, city, month } = z
+        .strictObject({
+          edition: publicEdition,
+          city: citySchema,
+          month: z.string().regex(/^20\d\d-(0[1-9]|1[0-2])$/),
+        })
+        .parse(body);
+      const start = month + "-01";
+      const end = new Date(start + "T00:00:00Z");
+      end.setUTCMonth(end.getUTCMonth() + 1);
+      const { data, error } = await db.issues
+        .select("day")
+        .eq("edition", edition)
+        .eq("city", hasWeather(edition) ? city : "")
+        .gte("day", start)
+        .lt("day", end.toISOString().slice(0, 10))
+        .limit(31);
+      if (error) throw new Problem(503, "The issue archive is unavailable.");
+      return reply({ days: data.map((row) => row.day) });
+    }
     if (action === "login") {
       const credentials = z
         .strictObject({
@@ -201,6 +225,7 @@ export async function POST(
         "claim",
         "retry",
         "start",
+        "continue",
         "release",
         "uncertain",
         "confirm",

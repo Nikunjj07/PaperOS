@@ -1,5 +1,17 @@
 # Progress
 
+## The Paper Post — local
+
+Final production rebuild and both newspaper browser scenarios passed, including the simulated multi-strip owner transfer and manual continuation prompt. The transfer left the archived count unchanged. All four mailbox tests passed after tightening the snapshot constraint to reject nested notes and mismatched issue keys.
+
+Added `/daily-newspaper`, the dashboard printing shortcut, five illustrated editions, Sunday specials, numbered stamps, public issue snapshots, private journal fields, downloads and invited delivery. Reused the private attachment and confirmation flow. Long newspapers render as one proof and split into manually approved transfers.
+
+Reviewed desktop and 360 px mobile screenshots of the homepage, edition picker and Personal Gazette. The full 11-scenario browser suite passed on the first production build. All 49 isolated unit tests passed with two workers, including digital QR decoding and repeatable stamp artwork. Lint, type checking and the production dependency audit passed. Hosted Supabase, live sources and physical newspaper prints remain unverified; no deployment.
+
+## Delhi location examples
+
+Location Souvenirs and Pocket Planetarium now share the Delhi placeholder and coordinates. Regenerated the star map proof. All 42 unit tests, both affected mobile browser scenarios, lint, type checking and production build passed locally. Recorded newspaper concept revisions in DECISIONS.md. No deployment or hardware changes.
+
 ## Sending limits
 
 Published `8ff26d6` to letters.nikunjkabra.me on Vercel deployment `dpl_DnKmHTF5LMgHBdNvWYXtZgVDB9ZC`. A second disposable hosted mailbox accepted two consecutive scheduled entries and blocked the third at its lifetime cap. Cleanup passed. Live guest checks confirmed the invitation gate, public PNG/PDF downloads, send denial (403) and owner-only limit changes (401). The deployed sender view displayed all three limits with a simulated access response.

@@ -15,6 +15,8 @@ export function point(lat: number, lon: number) {
   return { lat: +lat.toFixed(4), lon: +lon.toFixed(4) };
 }
 
+export const placePlaceholder = "Delhi or 28.6139, 77.2090";
+
 export async function findPlaces(
   query: string,
   signal: AbortSignal,

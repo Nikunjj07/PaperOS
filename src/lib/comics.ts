@@ -95,6 +95,27 @@ async function pick(id: number, signal: AbortSignal) {
   return { ...art, proof: sign(art).toString("hex") };
 }
 
+export async function dailyComic(seed: number) {
+  const signal = AbortSignal.timeout(8000);
+  for (const n of [
+    1 + ((seed * 53) % 2800),
+    1 + ((seed * 137) % 2800),
+    [149, 303, 353, 1053][seed % 4],
+    2715,
+  ]) {
+    if (signal.aborted) break;
+    try {
+      const comic = await pick(n, signal);
+      const info = await sharp(
+        Buffer.from(comic.image.split(",")[1], "base64"),
+      ).metadata();
+      if (info.height <= 490) return comic;
+    } catch {
+      /* Skip unsuitable strips. */
+    }
+  }
+  throw Error("No daily strip available");
+}
 export async function randomComic(previous: number) {
   const signal = AbortSignal.timeout(12000);
   const latest = number.parse((await json("", signal)).num);

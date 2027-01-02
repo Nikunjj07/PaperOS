@@ -50,7 +50,11 @@ export function backend() {
   const auth = connect(SUPABASE_PUBLISHABLE_KEY).auth;
   async function op(action: string, args: object = {}) {
     const rpc =
-      action === "archive" || action === "favourite" ? "archive_op" : "mail_op";
+      action === "continue"
+        ? "continue_strip"
+        : action === "archive" || action === "favourite"
+          ? "archive_op"
+          : "mail_op";
     const { data, error } = await client.rpc(rpc, {
       box,
       owner_uid: owner,
@@ -102,7 +106,14 @@ export function backend() {
     }
     return data as Record<string, unknown>;
   }
-  return { owner, auth, op, limit, storage: client.storage.from("paperos") };
+  return {
+    owner,
+    auth,
+    op,
+    limit,
+    storage: client.storage.from("paperos"),
+    issues: client.from("newspaper_issues"),
+  };
 }
 export type Backend = ReturnType<typeof backend>;
 export async function authorized({ auth, owner }: Backend) {

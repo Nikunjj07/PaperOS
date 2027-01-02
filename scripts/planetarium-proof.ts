@@ -22,9 +22,9 @@ const prints = templates.map((template, i) => {
   const elements = skyElements({
     template,
     appearance: { ...skyDefaults, dark: i === 1, planetNames: true },
-    lat: 26.9124,
-    lon: 75.7873,
-    location: "Jaipur, India",
+    lat: 28.6139,
+    lon: 77.209,
+    location: "Delhi, India",
     day: "2024-02-14",
     clock: "21:42",
     offset: 330,

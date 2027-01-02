@@ -121,6 +121,10 @@ test("three souvenir templates share a real vector tile format and preserve the 
   await page.goto("/");
   await page.getByRole("link", { name: /Location Souvenirs/ }).click();
   await expect(page.locator("fieldset button[aria-pressed]")).toHaveCount(3);
+  await expect(page.getByLabel("Place or coordinates")).toHaveAttribute(
+    "placeholder",
+    "Delhi or 28.6139, 77.2090",
+  );
   await page.getByLabel("Place or coordinates").fill("Sample");
   await page.getByText("Find place", { exact: true }).click();
   await page.getByText("Sample, Test").click();
@@ -166,10 +170,14 @@ test("Pocket Planetarium previews only the selected three sky prints", async ({
   await page.locator("input[type=time]").fill("21:42");
   await expect(page.getByLabel("Time (IST)")).toHaveValue("21:42");
   await expect(page.getByLabel("UTC offset")).toHaveCount(0);
-  await page.getByLabel("Place or coordinates").fill("26.9124, 75.7873");
+  await expect(page.getByLabel("Place or coordinates")).toHaveAttribute(
+    "placeholder",
+    "Delhi or 28.6139, 77.2090",
+  );
+  await page.getByLabel("Place or coordinates").fill("28.6139, 77.2090");
   await page.getByText("Find place", { exact: true }).click();
   await page.getByText(/Use coordinates/).click();
-  await page.getByLabel("Printed place name").fill("Jaipur");
+  await page.getByLabel("Printed place name").fill("Delhi");
   await page.getByRole("button", { name: "Dark", exact: true }).click();
   await page.getByLabel("Bright star names").check();
   await page.getByLabel("Planets above the horizon").check();
@@ -274,6 +282,7 @@ test("responsive postal forms", async ({ page }, info) => {
       "/location-souvenirs",
       "/pocket-planetarium",
       "/miniature-comics",
+      "/daily-newspaper",
       "/send/time-capsule",
       "/send/surprise",
     ]) {
@@ -293,6 +302,7 @@ test("responsive postal forms", async ({ page }, info) => {
           "Location Souvenirs",
           "Pocket Planetarium",
           "Miniature Comic Strips",
+          "The Paper Post",
         ]);
         await expect(page.locator(".home .choose")).toHaveText([
           "Letters & postcards",
@@ -390,6 +400,77 @@ function fakeBluetooth() {
     value: { getCharacteristic: (n: number) => n.toString(16) },
   });
 }
+test("newspaper editions, public archive, local journal and invitation review", async ({
+  page,
+}, info) => {
+  await page.goto("/");
+  await page.getByRole("link", { name: /The Paper Post/ }).click();
+  await expect(page.locator(".editions button")).toHaveCount(5);
+  await expect(page.getByLabel("Weather city")).toHaveValue("Delhi");
+  await page.screenshot({
+    path: info.outputPath("newsstand.png"),
+    fullPage: true,
+  });
+  await page.setViewportSize({ width: 360, height: 810 });
+  await page.getByLabel("Your name").fill("Private sender");
+  const requests: string[] = [];
+  page.on("request", (r) => {
+    if (r.url().endsWith("/api/newspaper")) requests.push(r.postData() ?? "");
+  });
+  for (const edition of [
+    "Morning Post",
+    "Curious Times",
+    "Slow Times",
+    "Afternoon Nonsense",
+  ]) {
+    await page
+      .getByRole("button", { name: new RegExp("The " + edition) })
+      .click();
+    await page.getByText("Generate newspaper").click();
+    await expect(page.locator(".slip canvas")).toBeVisible();
+    await expect(
+      page.getByText("Saved in the public issue archive."),
+    ).toBeVisible();
+    await expect(page.locator(".editions input")).toHaveCount(0);
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth),
+    ).toBeLessThanOrEqual(360);
+  }
+  expect(requests).toHaveLength(4);
+  expect(requests.join("")).not.toContain("Private sender");
+  await page.getByText("Previous issues").click();
+  await expect(page.locator(".issue-calendar")).toBeVisible();
+  await expect(page.getByText(/Choose a saved issue/)).toBeVisible();
+  await page.getByRole("button", { name: /The Personal Gazette/ }).click();
+  await page.getByLabel("Today's plans").fill("A private plan");
+  await page.getByText("Generate newspaper").click();
+  await expect(page.getByText(/Private preview/)).toBeVisible();
+  expect(requests).toHaveLength(4);
+  expect((await loadImage(await download(page, "Download PNG"))).width).toBe(
+    384,
+  );
+  expect(
+    (
+      await PDFDocument.load(await download(page, "Download PDF"))
+    ).getPageCount(),
+  ).toBe(1);
+  await page.screenshot({
+    path: info.outputPath("gazette.png"),
+    fullPage: true,
+  });
+  await page.getByText("Review newspaper").click();
+  await expect(page.getByLabel("Invitation code")).toBeVisible();
+  expect(
+    (await page.request.post("/api/continue", { data: {} })).status(),
+  ).toBe(401);
+  expect(
+    (
+      await page.request.post("/api/newspaper", {
+        data: { edition: "Personal Gazette", day: "2027-01-01" },
+      })
+    ).status(),
+  ).toBe(400);
+});
 test("public downloads, private invitations and immediate revocation", async ({
   page,
   browser,
@@ -847,4 +928,73 @@ test("all formats, restricted owner, BLE interruption, retry, physical confirmat
     401,
   );
   expect(errors).toEqual([]);
+});
+test("owner newspaper shortcut and scheduled signed edition", async ({
+  page,
+  browser,
+}) => {
+  await page.addInitScript(fakeBluetooth);
+  await page.goto("/login");
+  await page.getByLabel("Email").fill("owner@example.org");
+  await page.getByLabel("Password").fill("fixture");
+  await page.getByRole("button", { name: "Sign in" }).click();
+  await page.getByText("Print today’s newspaper →").click();
+  await page.getByText("Generate newspaper").click();
+  await expect(page.getByText("Print this issue")).toBeDisabled();
+  const before = await (
+    await page.request.post("/api/stats", { data: {} })
+  ).json();
+  const settings = {
+    ...before.settings,
+    accepting: true,
+    nativeGray: false,
+    maxHeight: 600,
+  };
+  const guest = await browser.newPage({ baseURL: "http://127.0.0.1:3111" });
+  try {
+    expect(
+      (await page.request.post("/api/save", { data: settings })).ok(),
+    ).toBe(true);
+    const { code } = await (
+      await page.request.post("/api/invite", {
+        data: { label: "Newspaper fixture" },
+      })
+    ).json();
+    await guest.goto("/daily-newspaper");
+    await guest.getByText("Generate newspaper").click();
+    await guest.getByText("Review newspaper").click();
+    await guest.getByLabel("Schedule delivery").fill("2099-01-01T12:00");
+    await guest.getByLabel("Invitation code").fill(code);
+    await guest.getByText("Unlock sending").click();
+    await guest.getByText("Send newspaper").click();
+    await expect(
+      guest.getByText("Your newspaper is on its way."),
+    ).toBeVisible();
+    const after = await (
+      await page.request.post("/api/stats", { data: {} })
+    ).json();
+    expect(after.scheduled).toBe(before.scheduled + 1);
+    await page.reload();
+    await page.getByText("Print today’s newspaper →").click();
+    await page.getByText("Generate newspaper").click();
+    await expect(page.getByText(/mm feed · \d+ strips/)).toBeVisible();
+    await page.getByText("Connect printer", { exact: true }).click();
+    const prompts: string[] = [];
+    page.on("dialog", async (dialog) => {
+      prompts.push(dialog.message());
+      await dialog.accept();
+    });
+    await page.getByText("Print this issue").click();
+    await expect(
+      page.getByText("Transfer finished. Check the paper."),
+    ).toBeVisible({ timeout: 45000 });
+    expect(prompts[0]).toContain("Continue with strip 2");
+    expect(
+      (await (await page.request.post("/api/stats", { data: {} })).json())
+        .printed,
+    ).toBe(before.printed);
+  } finally {
+    await page.request.post("/api/save", { data: before.settings });
+    await guest.close();
+  }
 });

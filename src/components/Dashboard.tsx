@@ -9,6 +9,7 @@ import {
   MapPinned,
   Orbit,
   PanelsTopLeft,
+  Newspaper,
 } from "lucide-react";
 import Link from "next/link";
 import { Brand } from "./Header";
@@ -16,6 +17,7 @@ import { Settings } from "./Settings";
 import { Archive } from "./Archive";
 import { MailboxQR } from "./MailboxQR";
 import { Invitations } from "./Invitations";
+import { Newsstand } from "./Newsstand";
 import { api } from "@/lib/api";
 import {
   browserRender,
@@ -26,7 +28,7 @@ import {
 import { compatibility, SC03h } from "@/lib/printer";
 import { grayEnergy } from "@/lib/gray";
 import { browserNoteSample, calibration, tests } from "@/lib/calibration";
-import { nativeGray, feed, type Bitmap } from "@/lib/render";
+import { nativeGray, feed, printSegments, type Bitmap } from "@/lib/render";
 type Stats = {
   available: number;
   printed: number;
@@ -44,6 +46,7 @@ const upcoming = [
 const tabs = [
   "Applications",
   "Mailbox",
+  "Newspaper",
   "Invitations",
   "Archive",
   "Printer",
@@ -118,8 +121,34 @@ export default function Dashboard() {
       wait(false);
     }
   }
-  const transmit = (bitmap: Bitmap) =>
-    driver.print(bitmap, (n) => note(`Printing… ${n}%`));
+  async function transmit(bitmap: Bitmap, token?: string) {
+    const parts = printSegments(bitmap, prefs.maxHeight);
+    for (const [index, part] of parts.entries()) {
+      if (
+        index &&
+        !window.confirm(
+          `Check the paper and printer temperature. Continue with strip ${index + 1} of ${parts.length}? Cancel to stop.`,
+        )
+      )
+        throw Error(
+          "Stopped between strips. Check the paper before retrying the whole issue.",
+        );
+      if (index && token) await api("continue", { token });
+      else if (index) {
+        if ((await api<Stats>("stats")).active !== null)
+          throw Error(
+            "Printing paused for safety. Inspect the paper before retrying.",
+          );
+      }
+      await driver.print(part, (n) =>
+        note(
+          parts.length > 1
+            ? `Printing strip ${index + 1}/${parts.length}… ${n}%`
+            : `Printing… ${n}%`,
+        ),
+      );
+    }
+  }
   async function blind(retry = false) {
     if (!driver.isConnected() || !stats || offline || needsTest)
       throw Error("Reconnect and refresh before printing.");
@@ -145,7 +174,7 @@ export default function Dashboard() {
     await api("start", { token });
     defer(false);
     try {
-      await transmit(bitmap);
+      await transmit(bitmap, token);
     } finally {
       await api("uncertain", { token });
     }
@@ -229,18 +258,44 @@ export default function Dashboard() {
         )}
         {!error && message && <p role="status">{message}</p>}
         {!stats && !offline && <p>Checking mailbox…</p>}
-        {needsTest && (tab === "Mailbox" || tab === "Archive") && (
-          <p className="panel">
-            Grayscale needs a confirmed strip for this connection and depth.{" "}
-            <button disabled={busy} onClick={() => go("Printer")}>
-              Open printer tests
-            </button>{" "}
-            Or turn off Native grayscale in Settings for monochrome.
-          </p>
-        )}
+        {needsTest &&
+          (tab === "Mailbox" || tab === "Archive" || tab === "Newspaper") && (
+            <p className="panel">
+              Grayscale needs a confirmed strip for this connection and depth.{" "}
+              <button disabled={busy} onClick={() => go("Printer")}>
+                Open printer tests
+              </button>{" "}
+              Or turn off Native grayscale in Settings for monochrome.
+            </p>
+          )}
         {stats && (
           <>
             {tab === "Invitations" && <Invitations />}
+            {tab === "Newspaper" && (
+              <Newsstand
+                key={JSON.stringify(prefs)}
+                owner={{
+                  prefs,
+                  ready,
+                  busy,
+                  available: stats.available,
+                  print: (bitmap) =>
+                    run(async () => {
+                      const latest = await api<Stats>("stats");
+                      if (
+                        latest.active ||
+                        JSON.stringify(latest.settings) !==
+                          JSON.stringify(prefs)
+                      )
+                        throw Error(
+                          "Mailbox changed. Check your settings before printing.",
+                        );
+                      await transmit(bitmap);
+                      note("Transfer finished. Check the paper.");
+                    }),
+                }}
+              />
+            )}
             {tab === "Applications" && (
               <section className="grid sm:grid-cols-2 gap-4">
                 <button className="panel appLink" onClick={() => go("Mailbox")}>
@@ -268,6 +323,14 @@ export default function Dashboard() {
                   <h3>Miniature Comic Strips</h3>
                   <small>Pick a random xkcd comic →</small>
                 </Link>
+                <button
+                  className="panel appLink"
+                  onClick={() => go("Newspaper")}
+                >
+                  <Newspaper />
+                  <h3>The Paper Post</h3>
+                  <small>Print today’s newspaper →</small>
+                </button>
                 {upcoming.map((name) => (
                   <article className="panel" key={name}>
                     <small>Upcoming</small>

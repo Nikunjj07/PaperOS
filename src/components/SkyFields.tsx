@@ -8,7 +8,7 @@ import {
   skyTimeIST,
   type Block,
 } from "@/lib/letters";
-import { findPlaces, type Place } from "@/lib/street-map";
+import { findPlaces, placePlaceholder, type Place } from "@/lib/street-map";
 import { units } from "@/lib/render";
 
 type Sky = Extract<Block, { kind: "Planetarium" }>;
@@ -40,7 +40,7 @@ function PlaceSearch({ choose }: { choose: (place: Place) => void }) {
       <label>
         Place or coordinates
         <input
-          placeholder="Jaipur or 26.9124, 75.7873"
+          placeholder={placePlaceholder}
           value={query}
           maxLength={140}
           disabled={busy}

@@ -1,4 +1,6 @@
 # Deployment
+The Paper Post: `20270102010000_newspaper.sql` is installed on hosted PaperOS after sending limits. This adds the restricted, insert-only issue archive and the owner-checked `continue_strip` RPC. No new environment variables. Sources include BBC RSS, Good News Network, UPI, Wikipedia, Open-Meteo, Frankfurter and xkcd. No scheduled worker is required. Never use a production mailbox for fixture runs.
+
 Sending limits: `20270101010000_sending_limits.sql` is installed on hosted PaperOS. For a fresh database apply it after the invitations migration and before deploying the limits UI. No new configuration. The migration preserves existing access and sets three letters per day with no weekly or lifetime cap for existing invitations. The mailbox cap includes letters already accepted today. Invitation counters start at zero because earlier letters have no invitation identifier.
 
 Production: https://letters.nikunjkabra.me (Vercel project `paperos`, Next.js, Node 24, pnpm, CLI deployment). Fallback: https://paperos-weld.vercel.app. Public creation is at `/`; `/dashboard` requires owner sign-in on each hostname. [Mailbox QR](paperos-mailbox-qr.png) points to the custom URL. Namecheap hosts DNS; only `letters` uses the Vercel CNAME. Keep the portfolio's apex, www and nameservers unchanged.

@@ -14,9 +14,9 @@ import { render } from "../../src/lib/render";
 const block = {
   kind: "Planetarium",
   template: "Star Map",
-  lat: 26.9124,
-  lon: 75.7873,
-  location: "Jaipur",
+  lat: 28.6139,
+  lon: 77.209,
+  location: "Delhi",
   day: "2024-02-14",
   clock: "21:42",
   offset: 330,

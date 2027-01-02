@@ -3,16 +3,18 @@ import { createCanvas, GlobalFonts, loadImage } from "@napi-rs/canvas";
 import { z } from "zod";
 import {
   printable,
+  printConfig,
   preferences,
   defaults,
   submission,
   type Letter,
 } from "./letters";
-import { render } from "./render";
+import { printSegments, render } from "./render";
 import { Problem, type Backend } from "./server";
 import { createHash } from "node:crypto";
 import path from "node:path";
 import { verifiedComic } from "./comics";
+import { verifiedIssue } from "./newspaper-server";
 
 let registered = false;
 function register() {
@@ -69,6 +71,22 @@ export async function normalize(url: string, doodle: boolean) {
 function images(letter: Letter) {
   const refs: { image: string; kind: string }[] = [];
   for (const b of letter.blocks) {
+    if (
+      b.kind === "Newspaper" &&
+      b.paper.edition !== "Personal Gazette" &&
+      b.paper.comic
+    ) {
+      const comic = b.paper.comic;
+      refs.push({
+        kind: "Comic",
+        get image() {
+          return comic.image;
+        },
+        set image(v: string) {
+          comic.image = v;
+        },
+      });
+    }
     if (b.kind === "Souvenir" && b.photo)
       refs.push({
         kind: "Photograph",
@@ -95,6 +113,8 @@ export async function send(
   for (const b of letter.blocks) {
     if (b.kind === "Comic" && !verifiedComic(b))
       throw new Problem(400, "Pick a fresh comic and try again.");
+    if (b.kind === "Newspaper" && !verifiedIssue(b.paper))
+      throw new Problem(400, "Generate a fresh newspaper and try again.");
   }
   const blocks = images(letter);
   const paths = blocks.map(() => `${db.owner}/${crypto.randomUUID()}.png`);
@@ -130,7 +150,12 @@ export async function send(
     new Date().toISOString().slice(0, 10),
   );
   try {
-    render(createCanvas(384, 1) as unknown as HTMLCanvasElement, doc, prefs);
+    const bitmap = render(
+      createCanvas(384, 1) as unknown as HTMLCanvasElement,
+      doc,
+      printConfig(letter, prefs),
+    );
+    printSegments(bitmap, prefs.maxHeight);
   } catch {
     throw new Problem(
       422,

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { newspaperBlock, privatePaper } from "./newspaper";
 import {
   units,
   render,
@@ -17,7 +18,13 @@ export const formats = [
   "Music",
   "Surprise",
 ] as const;
-const storedFormats = [...formats, "Souvenir", "Planetarium", "Comic"] as const;
+const storedFormats = [
+  ...formats,
+  "Souvenir",
+  "Planetarium",
+  "Comic",
+  "Newspaper",
+] as const;
 export const istMinutes = 330;
 export function skyTimeIST(date: Date) {
   const local = new Date(+date + istMinutes * 60000).toISOString();
@@ -155,6 +162,7 @@ export const skyDefaults: Appearance = {
   planetNames: false,
 };
 const block = z.discriminatedUnion("kind", [
+  newspaperBlock,
   z.strictObject({
     kind: z.literal("Comic"),
     num: z.int().positive().max(1000000),
@@ -240,6 +248,8 @@ const block = z.discriminatedUnion("kind", [
 export type Block = z.infer<typeof block>;
 export function fresh(kind: Block["kind"]): Block {
   switch (kind) {
+    case "Newspaper":
+      return { kind, paper: privatePaper("", []) };
     case "Comic":
       return {
         kind,
@@ -343,6 +353,20 @@ export const submission = z
     if (v.scheduled && Date.parse(v.scheduled) <= Date.now())
       fail("Choose a future delivery time.");
     for (const b of v.blocks) {
+      if (b.kind === "Newspaper") {
+        if (
+          v.format !== "Newspaper" ||
+          v.border ||
+          v.heading ||
+          v.occasion ||
+          v.signature ||
+          v.stationery ||
+          v.borderStyle
+        )
+          fail("Send the newspaper as a separate issue.");
+        if (b.paper.day > skyTimeIST(new Date()).day)
+          fail("Choose a published date.");
+      }
       if (b.kind === "Comic" && v.format !== "Comic")
         fail("Send comics separately.");
       if (b.kind === "Planetarium") {
@@ -413,6 +437,11 @@ export async function printable(
   if (letter.heading) text(letter.heading, "center", 28);
   text(letter.occasion, "center", 30);
   for (const b of letter.blocks) {
+    if (b.kind === "Newspaper") {
+      const { paperElements } = await import("./newspaper-print");
+      elements.push(...(await paperElements(b.paper, load)));
+      continue;
+    }
     if (b.kind === "Comic") {
       if (!b.image) continue;
       elements.push({
@@ -550,6 +579,7 @@ export async function printable(
   return {
     version: 1,
     border: letter.border,
+    ...(letter.format === "Newspaper" ? { paginated: true } : {}),
     elements,
     stationery: letter.stationery,
     borderStyle: letter.borderStyle,
@@ -574,5 +604,8 @@ export async function browserRender(
     date,
   );
   const canvas = document.createElement("canvas");
-  return { canvas, bitmap: render(canvas, doc, prefs) };
+  return { canvas, bitmap: render(canvas, doc, printConfig(letter, prefs)) };
+}
+export function printConfig(letter: Letter, prefs: Preferences) {
+  return letter.format === "Newspaper" ? { ...prefs, maxHeight: 3200 } : prefs;
 }

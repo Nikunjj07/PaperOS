@@ -78,9 +78,9 @@ async function verify() {
     day: "2024-02-14",
     clock: "21:42",
     offset: 330,
-    lat: star ? 26.9124 : 0,
-    lon: star ? 75.7873 : 0,
-    location: star ? "Jaipur" : "",
+    lat: star ? 28.6139 : 0,
+    lon: star ? 77.209 : 0,
+    location: star ? "Delhi" : "",
     text: "Fixture",
     appearance: { ...skyDefaults, dark: star, planetNames: true },
   };

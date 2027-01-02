@@ -44,12 +44,17 @@ async function fixture({ beforeLimits = false } = {}) {
         "utf8",
       ) +
       (beforeLimits ? "" : limitsMigration) +
+      readFileSync("supabase/migrations/20270102010000_newspaper.sql", "utf8") +
       `
  insert into mailboxes(slug,owner_id) values('home','${uid}');`,
   );
   async function op(action: string, args: object = {}, owner = uid) {
     const rpc =
-      action === "archive" || action === "favourite" ? "archive_op" : "mail_op";
+      action === "continue"
+        ? "continue_strip"
+        : action === "archive" || action === "favourite"
+          ? "archive_op"
+          : "mail_op";
     return (
       await db.query<{
         r: {
@@ -74,6 +79,54 @@ async function fixture({ beforeLimits = false } = {}) {
   }
   return { db, op };
 }
+it("protects the issue archive and only extends a live newspaper print", async () => {
+  const { db, op } = await fixture();
+  try {
+    await db.exec("set role anon");
+    await expect(db.query("select * from newspaper_issues")).rejects.toThrow();
+    await expect(op("continue")).rejects.toThrow();
+    await db.exec("reset role; set role service_role");
+    const insert = `insert into newspaper_issues values('2027-01-01','Morning Post','Delhi','{"paper":{"edition":"Morning Post","day":"2027-01-01"}}')`;
+    await expect(
+      db.exec(insert.replace('"paper":{', '"paper":{"notes":["private"],')),
+    ).rejects.toThrow();
+    await db.exec(insert);
+    await expect(db.exec(insert)).rejects.toThrow();
+    await expect(
+      db.exec("update newspaper_issues set snapshot='{}'"),
+    ).rejects.toThrow();
+    await expect(
+      db.exec(
+        "insert into newspaper_issues values('2027-01-01','Personal Gazette','','{}')",
+      ),
+    ).rejects.toThrow();
+    await db.exec(
+      `insert into letters(mailbox,request_id,content) select id,gen_random_uuid(),'{"format":"Newspaper"}' from mailboxes`,
+    );
+    const claim = await op("claim");
+    expect(await op("continue", claim)).toMatchObject({ error: 409 });
+    await op("start", claim);
+    expect(await op("continue", claim, crypto.randomUUID())).toMatchObject({
+      error: 403,
+    });
+    expect(await op("continue", { token: crypto.randomUUID() })).toMatchObject({
+      error: 409,
+    });
+    expect(await op("continue", claim)).toEqual({});
+    await db.exec("update letters set changed=now()-interval '6 minutes'");
+    expect(await op("continue", claim)).toMatchObject({ error: 409 });
+    expect((await op("stats")).active).toBe("uncertain");
+    expect((await op("archive", { offset: 0 })).items).toHaveLength(0);
+    await op("confirm", { token: claim.token });
+    const [archived] = (await op("archive", { offset: 0 })).items;
+    expect((await op("view", { id: archived.id })).content).toMatchObject({
+      format: "Newspaper",
+    });
+    expect(await op("continue", claim)).toMatchObject({ error: 409 });
+  } finally {
+    await db.close();
+  }
+}, 30000);
 it("limits committed submissions per invitation and mailbox without linking senders to letters", async () => {
   const { db, op } = await fixture({ beforeLimits: true });
   try {

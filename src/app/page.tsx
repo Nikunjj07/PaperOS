@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Heart } from "lucide-react";
+import { Heart, Newspaper, ArrowRight } from "lucide-react";
 import { Header } from "@/components/Header";
 import { Art, Postmarks } from "@/components/Art";
 
@@ -69,6 +69,15 @@ export default function Home() {
             </div>
           </section>
         ))}
+        <Link className="news-link" href="/daily-newspaper">
+          <Newspaper size={42} strokeWidth={1.5} />
+          <span>
+            <span className="label">Daily newspaper</span>
+            <h2>The Paper Post</h2>
+          </span>
+          <span>Five editions. A new stamp every day.</span>
+          <ArrowRight size={22} />
+        </Link>
         <footer>
           <i />
           <Heart size={15} fill="currentColor" />

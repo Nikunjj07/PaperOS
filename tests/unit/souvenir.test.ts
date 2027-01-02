@@ -20,8 +20,8 @@ it("supports exactly three souvenir templates and validates coordinates", async 
   ]);
   expect(coordinates(-12.25, -0.2)).toBe("12.2500° S   0.2000° W");
   expect(
-    await findPlaces("26.91244, 75.7873", new AbortController().signal),
-  ).toEqual([{ lat: 26.9124, lon: 75.7873, name: "" }]);
+    await findPlaces("28.61394, 77.2090", new AbortController().signal),
+  ).toEqual([{ lat: 28.6139, lon: 77.209, name: "" }]);
   const block = {
     ...fresh("Souvenir"),
     image: "data:image/png;base64,iVBORw0KGgo=",

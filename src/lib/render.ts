@@ -40,7 +40,12 @@ export type Config = Tuning & {
   maxHeight: number;
   dithering: Method;
 };
-type Raster = { width: number; height: number; bytes: Uint8Array };
+type Raster = {
+  width: number;
+  height: number;
+  bytes: Uint8Array;
+  breaks?: number[];
+};
 export type GrayBitmap = Raster & { format: "gray16"; depth: number };
 export type Bitmap = (Raster & { format?: "mono" }) | GrayBitmap;
 export function nativeGray(config: Tuning) {
@@ -48,10 +53,14 @@ export function nativeGray(config: Tuning) {
 }
 type DrawImage = { width: number; height: number };
 export type Element =
-  | { kind: "illustration"; draw: (ctx: CanvasRenderingContext2D) => void }
+  | {
+      kind: "illustration";
+      height?: number;
+      draw: (ctx: CanvasRenderingContext2D) => void;
+    }
   | { kind: "text"; value: string; face?: Face; align?: Align; size?: number }
   | { kind: "image"; source: DrawImage; ink?: boolean }
-  | { kind: "qr"; url: string }
+  | { kind: "qr"; url: string; compact?: boolean }
   | { kind: "stamp"; date: string }
   | { kind: "rule" | "measure" };
 export const stationeryStyles = [
@@ -63,6 +72,7 @@ export const stationeryStyles = [
 export const borderStyles = ["Dashed", "Dotted", "Double"] as const;
 export type Printable = {
   version: 1;
+  paginated?: boolean;
   border: boolean;
   elements: Element[];
   stationery?: (typeof stationeryStyles)[number];
@@ -254,6 +264,7 @@ export function render(
   const decorated = doc.stationery && doc.stationery !== "Plain";
   let y = p + (decorated ? 28 : 0);
   const draws: (() => void)[] = [];
+  const breaks: number[] = [];
   const gray = nativeGray(config);
   const softwareOffset = gray ? 0 : config.depth - 4;
   const photos: { top: number; image: ImageData }[] = [];
@@ -266,12 +277,12 @@ export function render(
           ctx.translate(p, top);
           ctx.scale(w / 360, w / 360);
           ctx.beginPath();
-          ctx.rect(0, 0, 360, 360);
+          ctx.rect(0, 0, 360, e.height ?? 360);
           ctx.clip();
           e.draw(ctx);
           ctx.restore();
         });
-        y += w;
+        y += Math.ceil((w * (e.height ?? 360)) / 360);
         break;
       case "text": {
         const size = e.size ?? (e.face === "Handwritten" ? 28 : 24);
@@ -366,7 +377,10 @@ export function render(
         break;
       }
       case "qr": {
-        const { step, size, m } = qrLayout(e.url, w);
+        const { step, size, m } = qrLayout(
+          e.url,
+          e.compact ? Math.min(234, w) : w,
+        );
         draws.push(() => {
           for (let j = 0; j < m.size; j++)
             for (let i = 0; i < m.size; i++)
@@ -421,6 +435,7 @@ export function render(
         y += 8;
     }
     y += 8;
+    if (doc.paginated && e !== doc.elements.at(-1)) breaks.push(y - 4);
   }
   const height = y + p - 8 + (decorated ? 28 : 0);
   if (!Number.isFinite(height) || height > config.maxHeight)
@@ -459,5 +474,30 @@ export function render(
     }
   }
   ctx.putImageData(img, 0, 0);
-  return gray ? packGray(img.data, config.depth) : pack(img.data);
+  const bitmap = gray ? packGray(img.data, config.depth) : pack(img.data);
+  return doc.paginated ? { ...bitmap, breaks } : bitmap;
+}
+
+// Split only at measured element boundaries. Never cut a QR, picture or line of type.
+export function printSegments(bitmap: Bitmap, limit: number): Bitmap[] {
+  if (!bitmap.breaks || bitmap.height <= limit) return [bitmap];
+  const parts: Bitmap[] = [];
+  const stride = bitmap.bytes.length / bitmap.height;
+  let start = 0;
+  while (start < bitmap.height) {
+    const end =
+      bitmap.height - start <= limit
+        ? bitmap.height
+        : bitmap.breaks.filter((y) => y > start && y <= start + limit).at(-1);
+    if (!end)
+      throw Error("A section is too long. Increase the printer height limit.");
+    parts.push({
+      ...bitmap,
+      breaks: undefined,
+      height: end - start,
+      bytes: bitmap.bytes.slice(start * stride, end * stride),
+    });
+    start = end;
+  }
+  return parts;
 }

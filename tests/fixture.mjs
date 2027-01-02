@@ -16,9 +16,19 @@ create schema auth;create schema storage;create table auth.users(id uuid primary
 create table storage.buckets(id text,name text,public boolean,file_size_limit int,allowed_mime_types text[]);
 insert into auth.users values('${uid}');` +
     readFileSync("supabase/migrations/001_mail.sql", "utf8") +
-    readFileSync("supabase/migrations/20261231020000_archive_favourites.sql", "utf8") +
-    readFileSync("supabase/migrations/20261231130000_invite_sending.sql", "utf8") +
-    readFileSync("supabase/migrations/20270101010000_sending_limits.sql", "utf8") +
+    readFileSync(
+      "supabase/migrations/20261231020000_archive_favourites.sql",
+      "utf8",
+    ) +
+    readFileSync(
+      "supabase/migrations/20261231130000_invite_sending.sql",
+      "utf8",
+    ) +
+    readFileSync(
+      "supabase/migrations/20270101010000_sending_limits.sql",
+      "utf8",
+    ) +
+    readFileSync("supabase/migrations/20270102010000_newspaper.sql", "utf8") +
     `
 insert into mailboxes(slug,owner_id) values('home','${uid}');`,
 );
@@ -34,8 +44,38 @@ createServer(async (req, res) => {
     for await (const c of req) chunks.push(c);
     const data = Buffer.concat(chunks);
     if (path === "/") return reply({});
-    const expectedKey = path.startsWith("/auth/") ? "test-public-key" : "test-only-key";
+    const expectedKey = path.startsWith("/auth/")
+      ? "test-public-key"
+      : "test-only-key";
     if (req.headers.apikey !== expectedKey) return reply({}, 401);
+    if (path === "/rest/v1/newspaper_issues") {
+      const params = new URL(req.url, "http://127.0.0.1").searchParams;
+      const day = params.get("day")?.slice(3);
+      if (params.get("select") === "day") return reply([{ day: "2027-01-01" }]);
+      const edition = params.get("edition")?.slice(3);
+      const city = params.get("city")?.slice(3);
+      const paper = {
+        edition,
+        day,
+        proof: "0".repeat(64),
+        sections: [
+          {
+            heading: "Fixture desk",
+            text: "A miniature paper for the test press.",
+            url: "https://www.bbc.com/news/test",
+          },
+          {
+            heading: "Number puzzle",
+            text: "What comes next? 1, 3, 7, 13",
+            answer: "21",
+          },
+        ],
+        ...(city
+          ? { weather: { city, summary: "10–18°C · Example forecast" } }
+          : {}),
+      };
+      return reply([{ snapshot: { paper, missing: [] } }]);
+    }
     if (path === "/auth/v1/token") {
       const login = JSON.parse(data);
       if (login.password !== "fixture") return reply({}, 401);
@@ -55,9 +95,17 @@ createServer(async (req, res) => {
       req.headers.authorization === "Bearer fixture-access"
     )
       return reply(user);
-    if (path === "/rest/v1/rpc/mail_op" || path === "/rest/v1/rpc/archive_op") {
+    if (
+      path === "/rest/v1/rpc/mail_op" ||
+      path === "/rest/v1/rpc/archive_op" ||
+      path === "/rest/v1/rpc/continue_strip"
+    ) {
       const { box, owner_uid, action, args } = JSON.parse(data);
-      const rpc = path.endsWith("/archive_op") ? "archive_op" : "mail_op";
+      const rpc = path.endsWith("/continue_strip")
+        ? "continue_strip"
+        : path.endsWith("/archive_op")
+          ? "archive_op"
+          : "mail_op";
       const r = await db.query(`select ${rpc}($1,$2,$3,$4) result`, [
         box,
         owner_uid,

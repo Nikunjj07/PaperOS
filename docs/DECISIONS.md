@@ -1,5 +1,11 @@
 # Decisions — 2026-12-29
 
+## The Paper Post
+
+Use five illustrated edition cards. Volume 01 begins 1 January 2027 IST, and the three-digit issue resets every January. Keep the number in the masthead, omit prices and “Today’s Little Joy”, and credit PaperOS. Sunday editions have an extra section or longer journal space. The stamp motif rotates through three drawings per edition; the perforation pattern and number distinguish individual days.
+
+Freeze the first published public issue per date, edition and weather city, including explicit notices for unavailable sources. Only today's issue can fetch live data. Personal Gazette notes and sender names never enter the shared archive. Submitted newspapers use the existing private invitation and mailbox flow. Long issues split at element boundaries with a manual check before each additional strip. Reprints start from the beginning.
+
 ## Invite-only sending
 
 Each invitation has independent optional daily, weekly and lifetime limits. No minimum interval applies between sends. The default is three per day. Presets populate editable fields; clearing a field sends an explicit null. Weeks begin Monday IST. PostgreSQL checks reservation and queue insertion under the existing mailbox lock. Only a new insert increments the counters. The shared mailbox count uses creation time regardless of schedule or print status. Editing or replacing an invitation preserves all three counters, even while a limit is disabled. No per-letter sender identifier is added. Only the restricted invitation table holds the last accepted calendar date and counters; these are omitted from the management and sender APIs. A 429 names the limiting rule and includes `Retry-After` in seconds for calendar resets. A lifetime cap requires an owner change and has no retry time. Existing IP attempt limits still apply.
