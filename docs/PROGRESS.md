@@ -1,5 +1,9 @@
 # Progress
 
+## Preview download placement — local
+
+Prevented scrollable previews from shrinking the paper under the length and export controls. Verified the controls start below the rendered canvas at 1068×600 and 360×810. Production build, targeted lint, letter and newspaper download scenarios passed.
+
 ## The Paper Post — released 2 January 2027
 
 Published `a0eabc6` on `dpl_363thBqyzsi59rFBrMWSjTvF7VRB` at https://letters.nikunjkabra.me/daily-newspaper. Applied `20270102010000_newspaper.sql` and confirmed no pending migrations. Public database credentials were denied; server access passed. Switched Slow Times to Good News Network after Positive News returned 403. All four public issues loaded with no missing sources, appeared on the calendar and returned identical signed content on repeat. Mobile Chrome rendered all four at 384 dots, 1482–1807 rows, without horizontal overflow. The private Gazette exported PNG and PDF. Guest send returned 403, stats and continuation 401, and the dashboard redirected to login. Vercel CLI's temporary automation bypass was revoked and removal verified.

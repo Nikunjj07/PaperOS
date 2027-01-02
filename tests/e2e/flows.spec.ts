@@ -411,7 +411,27 @@ test("newspaper editions, public archive, local journal and invitation review", 
     path: info.outputPath("newsstand.png"),
     fullPage: true,
   });
+  await page.setViewportSize({ width: 1068, height: 600 });
+  await page.getByText("Generate newspaper").click();
+  await expect(page.locator(".slip canvas")).toBeVisible();
+  const checkDownloads = async () => {
+    const preview = page.locator(".newsstand .preview");
+    const bottom = await preview
+      .locator("canvas")
+      .evaluate((canvas) => canvas.getBoundingClientRect().bottom);
+    for (const control of [
+      preview.getByText(/mm feed/),
+      preview.getByText("Download PNG"),
+      preview.getByText("Download PDF"),
+    ]) {
+      expect(
+        await control.evaluate((el) => el.getBoundingClientRect().top),
+      ).toBeGreaterThanOrEqual(bottom);
+    }
+  };
+  await checkDownloads();
   await page.setViewportSize({ width: 360, height: 810 });
+  await checkDownloads();
   await page.getByLabel("Your name").fill("Private sender");
   const requests: string[] = [];
   page.on("request", (r) => {

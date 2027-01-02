@@ -1,4 +1,5 @@
 # Acceptance plan
+- [x] Keep print length and PNG/PDF controls below long previews on desktop and mobile.
 - [x] Build The Paper Post: edition cards, source attribution, dated snapshots, local Personal Gazette, downloads, invited sending and manual printing.
 - [x] Migrate hosted Supabase, release, verify live sources, snapshot recall and isolated private mailbox flow.
 - [ ] Review physical QR scans, legibility, feed and multi-strip recovery on the SC03h.
